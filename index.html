@@ -1,0 +1,203 @@
+<!-- ... existing code ... -->
+<script>
+// ... existing code ...
+  im_safe:['أنا بخير','I’m Safe','Je vais bien','Mir geht es gut','Estoy bien','Sto bene','İyiyim','Я в безопасности'],
+  danger_now:['خطر','SOS','SOS','Notruf','SOS','SOS','Acil','SOS'],
+  checkin_desc:['عند انتهاء الوقت دون تأكيد «أنا بخير»، يتم تصعيد بلاغ عاجل بإحداثيات موقعك لفريق العمليات وتنبيه ولي الأمر.','If time runs out without confirming safety, an urgent GPS alert is escalated to operations & your guardian.','Sans confirmation, une alerte GPS urgente est envoyée à l’équipe et au tuteur.','Ohne Bestätigung wird ein Notfall-Alarm mit GPS an Team & Vormund gesendet.','Sin confirmación, se escala una alerta urgente con GPS al equipo y tutor.','Senza conferma, parte un avviso urgente GPS al team e al tutore.','Onay verilmezse konumla birlikte ekibe ve veliye acil uyarı gider.','Если не подтвердить безопасность, отправится экстренный сигнал с GPS.'],
+  checkin_cloud_ok:['☁️ محمي بالسيرفر (يعمل والموبايل مقفول ✓)','☁️ Server-backed (works while locked ✓)','☁️ Protégé par serveur ✓','☁️ Server-geschützt ✓','☁️ Respaldado en servidor ✓','☁️ Protetto da server ✓','☁️ Sunucu korumalı ✓','☁️ Защита сервером ✓'],
+  checkin_cloud_wait:['⏳ جاري ربط المؤقت بالسيرفر...','⏳ Syncing timer to server...','⏳ Synchro serveur...','⏳ Synchronisiere...','⏳ Sincronizando...','⏳ Sincronizzazione...','⏳ Eşitleniyor...','⏳ Синхронизация...'],
+  checkin_local_only:['📱 مؤقت محلي (يتطلب فتح التطبيق)','📱 Local timer (keep app open)','📱 Minuteur local','📱 Lokaler Timer','📱 Temporizador local','📱 Timer locale','📱 Yerel sayaç','📱 Локальный таймер'],
+  em_contact_lbl:['رقم طوارئ عائلي إضافي (اختياري)','Family Emergency Phone (optional)','Tél. urgence famille (opt.)','Notfallkontakt Familie (opt.)','Tel. emergencia familiar (opc.)','Tel. emergenza famiglia (opz.)','Aile Acil Tel (ops.)','Контакт семьи (необ.)'],
+  need_help_btn:['أحتاج مساعدة الآن','I Need Help Now','J’ai besoin d’aide','Ich brauche Hilfe','Necesito ayuda','Ho bisogno di aiuto','Yardıma ihtiyacım var','Мне нужна помощь'],
+// ... existing code ...
+  fcmCfg:{vapidKey:'',relayUrl:'',pushEnabled:false},
+  checkInCfg:{autoOnOrder:true,defaultMin:15,graceSec:60,smsAlertGuardian:true,workerUrl:'',workerToken:''},
+  checkIn:{active:false,sessionId:'',cloudSynced:false,orderId:'',orderSvc:'',endTs:0,stage:'idle',graceLeft:0,graceEndTs:0,escalated:false},
+  fbAuth:{apiKey:'',idToken:'',refreshToken:'',uid:'',email:'',lastSync:''},
+// ... existing code ...
+  S.fcmCfg=Object.assign({vapidKey:'',relayUrl:'',pushEnabled:false},safeStorage.get('ng_fcmcfg',{})||{});
+  S.checkInCfg=Object.assign({autoOnOrder:true,defaultMin:15,graceSec:60,smsAlertGuardian:true,workerUrl:'',workerToken:''},safeStorage.get('ng_checkincfg',{})||{});
+  S.checkIn=Object.assign({active:false,sessionId:'',cloudSynced:false,orderId:'',orderSvc:'',endTs:0,stage:'idle',graceLeft:0,graceEndTs:0,escalated:false},safeStorage.get('ng_checkin',{})||{});
+  S.fbAuth=Object.assign({apiKey:'',idToken:'',refreshToken:'',uid:'',email:'',lastSync:''},safeStorage.get('ng_fbauth',{})||{});
+// ... existing code ...
+/* ==================== مؤقت الاطمئنان التلقائي (Check-In Timer + Cloudflare Worker في الخلفية) ==================== */
+function checkInWorkerBase(){
+  var u=String((S.checkInCfg&&S.checkInCfg.workerUrl)||'').trim().replace(/\/+$/,'');
+  return /^https?:\/\/.+/i.test(u)?u:'';
+}
+function syncCheckInWorker(action,payload,cb){
+  var base=checkInWorkerBase();
+  if(!base||isOffline()){if(cb)cb({ok:false,offline:true});return;}
+  var hdrs={'Content-Type':'application/json'};
+  if(S.checkInCfg&&S.checkInCfg.workerToken)hdrs['X-Nagda-Token']=String(S.checkInCfg.workerToken).trim();
+  fetchWithTimeout(base+'/checkin/'+action,{method:'POST',headers:hdrs,body:JSON.stringify(payload||{})},10000)
+    .then(function(r){return r.json().catch(function(){return {ok:r.ok};}).then(function(j){return Object.assign({ok:r.ok},j||{});});})
+    .then(function(res){if(cb)cb(res);})
+    .catch(function(){if(cb)cb({ok:false});});
+}
+function testCheckInWorker(){
+  saveCheckInCfg();
+  var base=checkInWorkerBase();
+  if(!base){toast(S.lang==='ar'?'أدخلي رابط Cloudflare Worker الأول':'Enter Cloudflare Worker URL first');return;}
+  if(isOffline()){toast(tr('offline_bar'));return;}
+  toast(S.lang==='ar'?'جاري اختبار السيرفر...':'Testing Worker...');
+  fetchWithTimeout(base+'/health',{method:'GET'},10000)
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(j){
+      if(j&&j.ok){
+        var flags=[j.firebaseConfigured?'Firebase ✓':'⚠️ Firebase غير مضبوط',j.telegramConfigured?'Telegram ✓':'',j.smsConfigured?'SMS ✓':''].filter(Boolean).join(' • ');
+        toast('✅ Worker متصل! '+flags);
+      }else toast('⚠️ تعذر الاتصال بالـ Worker — راجعي الرابط');
+    }).catch(function(){toast('⚠️ فشل الاتصال بـ Cloudflare Worker');});
+}
+function runCheckInWorkerNow(){
+  var base=checkInWorkerBase();
+  if(!base){toast('Enter Worker URL first');return;}
+  syncCheckInWorker('check-now',{},function(res){
+    if(res&&res.ok){
+      toast('✅ فحص السيرفر: '+Number(res.checked||0)+' مؤقت • صعّد '+Number(res.escalated||0));
+      if(res.escalated>0&&fbRtdbBase())pullTechsFromFirebase(true);
+    }else toast('⚠️ تعذر تشغيل الفحص اليدوي');
+  });
+}
+function openCheckInWorkerModal(){
+  var isAr=S.lang==='ar';
+  modal('<div class="stk"><div class="btw"><strong>☁️ ربط مؤقت الاطمئنان بـ Cloudflare Workers</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>'+
+    '<div class="box-pri xs">'+(isAr?'1) أنشئي Worker مجاني على <strong>dash.cloudflare.com</strong> والصقي فيه محتوى ملف <span class="mono">nagda_checkin_worker.js</span>.<br>2) فعّلي <strong>Cron Trigger</strong> على <span class="mono">* * * * *</span> (كل دقيقة).<br>3) أضيفي المتغير <span class="mono">FIREBASE_DB_URL</span> (واختيارياً <span class="mono">TELEGRAM_BOT_TOKEN</span> و<span class="mono">TELEGRAM_CHAT_ID</span> لتنبيه فوري مجاني).<br>4) الصقي رابط الـ Worker هنا في الإعدادات واضغطي <strong>اختبار الاتصال</strong>.':'1) Create a free Worker on dash.cloudflare.com and paste nagda_checkin_worker.js.<br>2) Add Cron Trigger: * * * * *.<br>3) Add FIREBASE_DB_URL (+ optional Telegram/SMS env vars).<br>4) Paste Worker URL below and tap Test.')+'</div>'+
+    '<button type="button" class="btn btn-pri btn-sm" onclick="closeModal()">'+esc(tr('close'))+'</button></div>');
+}
+function saveEmergencyPh(){
+  if(!S.customer)return;
+  var inp=$('chkEmPhInp');if(!inp)return;
+  var ph=cleanPhone(inp.value||'');
+  S.customer.emergencyPh=ph;
+  var ai=S.accounts.findIndex(function(x){return x.id===S.customer.id;});if(ai>=0)S.accounts[ai]=S.customer;
+  saveAll();toast(ph?('✅ '+ph):'✓');
+}
+function saveCheckInCfg(){
+  S.checkInCfg.autoOnOrder=!!($('chkAutoEn')&&$('chkAutoEn').checked);
+  S.checkInCfg.smsAlertGuardian=!!($('chkSmsGuard')&&$('chkSmsGuard').checked);
+  S.checkInCfg.defaultMin=Math.max(2,Math.min(120,Number(($('chkDefMin')&&$('chkDefMin').value)||15)));
+  S.checkInCfg.graceSec=Math.max(15,Math.min(300,Number(($('chkGraceSec')&&$('chkGraceSec').value)||60)));
+  if($('chkWorkerUrl'))S.checkInCfg.workerUrl=$('chkWorkerUrl').value.trim();
+  if($('chkWorkerTok'))S.checkInCfg.workerToken=$('chkWorkerTok').value.trim();
+  safeStorage.set('ng_checkincfg',S.checkInCfg);toast('✅ Saved');
+}
+function startCheckInTimer(mins,oid,osvc,silent){
+  var m=Math.max(1,Math.min(180,Number(mins||S.checkInCfg.defaultMin||15)));
+  var sid=uid('chk'),endTs=Date.now()+m*60000,gSec=Number(S.checkInCfg.graceSec||60);
+  S.checkIn={active:true,sessionId:sid,cloudSynced:false,orderId:oid||'',orderSvc:osvc||'',endTs:endTs,stage:'counting',graceLeft:gSec,graceEndTs:0,escalated:false};
+  safeStorage.set('ng_checkin',S.checkIn);
+  if(checkInWorkerBase()){
+    var c=S.customer,guards=myVerifiedLinks().map(function(g){return cleanPhone(g.guardianPh);}).filter(Boolean);
+    syncCheckInWorker('start',{
+      id:sid,clientId:c?c.id:'',clientName:c?c.nm:tr('client_def'),clientPhone:c?c.ph:'',
+      orderId:oid||'',orderSvc:osvc||'',address:formatShortAddr(S.gps),
+      lat:S.gps.lat,lng:S.gps.lng,guardianPhones:guards,
+      emergencyPhone:(c&&c.emergencyPh)||'',endTs:endTs,graceSec:gSec
+    },function(res){
+      if(S.checkIn.active&&S.checkIn.sessionId===sid){
+        S.checkIn.cloudSynced=!!(res&&res.ok);
+        safeStorage.set('ng_checkin',S.checkIn);
+        if($('modalBg').classList.contains('hidden'))render();
+      }
+    });
+  }
+  if(!silent){toast('🛡️ '+tr('checkin_timer')+': '+m+' '+tr('min_unit'));closeModal();}
+  render();
+}
+function autoStartCheckInForOrder(o){
+  if(!S.checkInCfg.autoOnOrder||!o||o.st==='done'||o.st==='cancelled'||o.st==='awaiting_guardian')return;
+  startCheckInTimer(S.checkInCfg.defaultMin||15,o.id,o.svcNm,true);
+}
+function confirmSafetyCheckIn(silent){
+  var prevSid=S.checkIn&&S.checkIn.sessionId;
+  if(prevSid&&checkInWorkerBase())syncCheckInWorker('cancel',{id:prevSid});
+  S.checkIn={active:false,sessionId:'',cloudSynced:false,orderId:'',orderSvc:'',endTs:0,stage:'idle',graceLeft:0,graceEndTs:0,escalated:false};
+  safeStorage.set('ng_checkin',S.checkIn);
+  if(!silent){safeSpeak(tr('im_safe'));toast('✅ '+tr('im_safe'));closeModal();}
+  render();
+}
+function extendCheckInTimer(addMin){
+  if(!S.checkIn.active){startCheckInTimer(addMin||10,'','',false);return;}
+  var gSec=Number(S.checkInCfg.graceSec||60);
+  S.checkIn.endTs=Math.max(Date.now(),S.checkIn.endTs)+(addMin||10)*60000;
+  S.checkIn.stage='counting';S.checkIn.graceLeft=gSec;S.checkIn.graceEndTs=0;S.checkIn.escalated=false;
+  safeStorage.set('ng_checkin',S.checkIn);
+  if(S.checkIn.sessionId&&checkInWorkerBase()){
+    syncCheckInWorker('extend',{id:S.checkIn.sessionId,endTs:S.checkIn.endTs,graceSec:gSec},function(res){
+      if(S.checkIn.active){S.checkIn.cloudSynced=!!(res&&res.ok);safeStorage.set('ng_checkin',S.checkIn);}
+    });
+  }
+  if(!$('modalBg').classList.contains('hidden'))closeModal();
+  toast('+'+(addMin||10)+' '+tr('min_unit'));render();
+}
+function triggerCheckInEmergency(reason){
+  var prevSid=S.checkIn&&S.checkIn.sessionId;
+  S.checkIn.stage='escalated';S.checkIn.escalated=true;safeStorage.set('ng_checkin',S.checkIn);
+  var clNm=(S.customer&&S.customer.nm)||tr('client_def'),clPh=(S.customer&&S.customer.ph)||'';
+  var ad=formatShortAddr(S.gps),url='https://maps.google.com/?q='+Number(S.gps.lat).toFixed(5)+','+Number(S.gps.lng).toFixed(5);
+  var aid='CHK-'+Math.floor(1000+Math.random()*9000);
+  var al={id:aid,type:'checkin_timeout',cl:clNm,ph:clPh,orderId:S.checkIn.orderId||'',msg:reason+' — '+ad,lat:S.gps.lat,lng:S.gps.lng,t:tm(),_updAt:Date.now()};
+  var tk={id:aid,threadId:'',ownerId:(S.customer&&S.customer.id)||'',cl:clNm,clPh:clPh,ad:ad,lat:S.gps.lat,lng:S.gps.lng,msg:'🚨 Check-In Alert: '+reason,urgency:'high',isCallReq:true,isTechReport:false,orderId:S.checkIn.orderId||'',summary:'Missed Check-In',attempted:'Voice & grace alert',st:'open',t:tm(),replies:[],_updAt:Date.now()};
+  S.securityAlerts.unshift(al);S.tickets.unshift(tk);
+  addNotif('🚨 #'+aid,clNm+' — '+reason);
+  saveAll();syncAlertToBackend(al);syncTicketToBackend(tk);
+  var guards=myVerifiedLinks(),gPhs=guards.map(function(g){return cleanPhone(g.guardianPh);}).filter(Boolean);
+  if(checkInWorkerBase()){
+    syncCheckInWorker('sos',{
+      id:prevSid||'',clientId:(S.customer&&S.customer.id)||'',clientName:clNm,clientPhone:clPh,
+      orderId:S.checkIn.orderId||'',orderSvc:S.checkIn.orderSvc||'',address:ad,
+      lat:S.gps.lat,lng:S.gps.lng,guardianPhones:gPhs,
+      emergencyPhone:(S.customer&&S.customer.emergencyPh)||'',reason:reason,alreadyLogged:!!fbRtdbBase()
+    });
+  }
+  sendLocalPushNotification('🚨 NAGDA Safety Alert',clNm+'! '+ad,aid);safeBeep();
+  var gBody='URGENT NAGDA: '+clNm+' missed safety check-in. '+ad+' '+url;
+  if(S.checkInCfg.smsAlertGuardian&&guards.length&&S.smsGw.endpoint&&!isOffline()){
+    guards.forEach(function(g){if(g.guardianPh)sendViaSmsGateway(g.guardianPh,gBody);});
+  }
+  var gPh=gPhs[0]||((S.customer&&S.customer.emergencyPh)?cleanPhone(S.customer.emergencyPh):'');
+  if(S.role==='client'){
+    modal('<div class="stk ctr"><strong class="lg" style="color:var(--red)">🚨 #'+esc(aid)+'</strong><div class="box-red xs">'+esc(reason)+'</div><button type="button" class="btn btn-ok w100" onclick="confirmSafetyCheckIn()">✅ '+esc(tr('im_safe'))+'</button><a class="btn btn-red w100" href="tel:122">🚓 '+esc(trEmNm('122'))+' 122</a>'+(gPh?'<a class="btn btn-warn w100" href="sms:'+esc(gPh)+'?body='+encodeURIComponent(gBody)+'">📩 SMS '+esc(tr('guard'))+'</a>':'')+'</div>');
+  }
+  render();
+}
+function checkInCloudBadgeHtml(){
+  if(S.checkIn&&S.checkIn.cloudSynced)return '<span class="pill ok" style="font-size:10px">'+esc(tr('checkin_cloud_ok'))+'</span>';
+  if(checkInWorkerBase())return '<span class="pill pri" style="font-size:10px">'+esc(tr('checkin_cloud_wait'))+'</span>';
+  return '<span class="pill" style="font-size:10px">'+esc(tr('checkin_local_only'))+'</span>';
+}
+function renderCheckInBanner(){
+  if(!S.checkIn||!S.checkIn.active)return '';
+  var urg=S.checkIn.stage==='grace'||S.checkIn.stage==='escalated';
+  var d=S.checkIn.stage==='counting'?fmtSec(Math.ceil((S.checkIn.endTs-Date.now())/1000)):(S.checkIn.stage==='grace'?fmtSec(S.checkIn.graceEndTs?Math.ceil((S.checkIn.graceEndTs-Date.now())/1000):S.checkIn.graceLeft):'SOS!');
+  return '<div class="chk-banner '+(urg?'urgent':'')+'"><div class="btw wrap"><strong class="xs">🛡️ '+esc(tr('checkin_timer'))+(S.checkIn.orderId?' (#'+esc(S.checkIn.orderId)+')':'')+'</strong><strong class="mono sm" data-chk-timer>'+esc(d)+'</strong></div><div>'+checkInCloudBadgeHtml()+'</div><div class="g3"><button type="button" class="btn btn-ok btn-sm" onclick="confirmSafetyCheckIn()">✅ '+esc(tr('im_safe'))+'</button><button type="button" class="btn btn-soft btn-sm" onclick="extendCheckInTimer(10)">+10 '+esc(tr('min_unit').slice(0,3))+'</button><button type="button" class="btn btn-red btn-sm" onclick="triggerCheckInEmergency(\'Manual SOS\')">🚨 '+esc(tr('danger_now'))+'</button></div></div>';
+}
+function openCheckInModal(oid){
+  var o=oid?S.orders.find(function(x){return x.id===oid;}):null;
+  var defM=Number(S.checkInCfg.defaultMin||15);
+  var emPh=(S.customer&&S.customer.emergencyPh)||'';
+  modal('<div class="stk"><div class="btw"><strong>🛡️ '+esc(tr('checkin_timer'))+'</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div><div class="xs mut">'+esc(tr('checkin_desc'))+'</div>'+
+    '<div>'+checkInCloudBadgeHtml()+'</div>'+
+    (S.checkIn.active?'<div class="box-pri stk ctr"><div class="xl mono" data-chk-timer>'+fmtSec(Math.ceil((S.checkIn.endTs-Date.now())/1000))+'</div><div class="g2"><button type="button" class="btn btn-ok" onclick="confirmSafetyCheckIn()">✅ '+esc(tr('im_safe'))+'</button><button type="button" class="btn btn-soft" onclick="confirmSafetyCheckIn(true);closeModal();toast(tr(\'cancel\'))">'+esc(tr('cancel'))+'</button></div></div>':
+    '<div class="g3">'+[5,10,15,30,45,60].map(function(m){return '<button type="button" class="btn '+(m===defM?'btn-pri':'btn-soft')+' btn-sm" onclick="startCheckInTimer('+m+',\''+jsArg(o?o.id:'')+'\',\''+jsArg(o?o.svcNm:'')+'\',false)">'+m+' '+esc(tr('min_unit'))+'</button>';}).join('')+'</div>')+
+    (S.customer?'<div class="stk" style="gap:4px"><label class="xs b">'+esc(tr('em_contact_lbl'))+'</label><div class="row"><input id="chkEmPhInp" class="inp mono" inputmode="tel" value="'+esc(emPh)+'" placeholder="01xxxxxxxxx"><button type="button" class="btn btn-soft btn-sm" onclick="saveEmergencyPh()">'+esc(tr('save'))+'</button></div></div>':'')+
+    '<button type="button" class="btn btn-red btn-sm w100" onclick="triggerCheckInEmergency(\'Manual SOS\')">🚨 '+esc(tr('need_help_btn'))+'</button></div>');
+}
+// ... existing code ...
+function dlPwaFiles(){
+  var man=JSON.stringify({name:'نجدة - NAGDA 24/7',short_name:'NAGDA',start_url:'./index.html',display:'standalone',orientation:'portrait',background_color:'#070f1d',theme_color:'#070f1d',lang:'ar',dir:'rtl',icons:[{src:'./icon-192.png',sizes:'192x192',type:'image/png',purpose:'any maskable'},{src:'./icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]},null,2);
+  /* Network-First لملفات HTML حتى تصل التحديثات على الموبايل فوراً بدون احتجاز الكاش القديم */
+  var sw="var C='nagda-pwa-v11',A=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png'];"+
+// ... existing code ...
+      '<div class="card stk"><strong class="sm">🛡️ '+esc(tr('checkin_timer'))+' (Cloudflare Worker)</strong><div class="xs mut">اربطي رابط Cloudflare Worker المجاني ليواصل المؤقت العدّ ويُصعّد الطوارئ تلقائياً حتى لو موبايل العميل مقفول في جيبه.</div><label class="row xs"><input id="chkAutoEn" type="checkbox" '+(S.checkInCfg.autoOnOrder?'checked':'')+'><span>Auto start on order</span></label><label class="row xs"><input id="chkSmsGuard" type="checkbox" '+(S.checkInCfg.smsAlertGuardian?'checked':'')+'><span>SMS guardian on timeout</span></label><div class="g2"><label class="xs">Min<input id="chkDefMin" class="inp" type="number" value="'+S.checkInCfg.defaultMin+'"></label><label class="xs">Grace (s)<input id="chkGraceSec" class="inp" type="number" value="'+S.checkInCfg.graceSec+'"></label></div><input id="chkWorkerUrl" class="inp" dir="ltr" value="'+esc(S.checkInCfg.workerUrl||'')+'" placeholder="https://nagda-checkin.your-name.workers.dev"><input id="chkWorkerTok" class="inp" dir="ltr" type="password" value="'+esc(S.checkInCfg.workerToken||'')+'" placeholder="Worker Secret Token (اختياري)"><div class="g3"><button type="button" class="btn btn-ok btn-sm" onclick="saveCheckInCfg()">'+esc(tr('save'))+'</button><button type="button" class="btn btn-cyan btn-sm" onclick="testCheckInWorker()">اختبار</button><button type="button" class="btn btn-soft btn-sm" onclick="runCheckInWorkerNow()">فحص الآن</button></div><button type="button" class="btn btn-soft btn-sm" onclick="openCheckInWorkerModal()">📜 خطوات ربط Cloudflare Worker</button></div>'+
+// ... existing code ...
+  saveCheckInCfg:saveCheckInCfg,startCheckInTimer:startCheckInTimer,confirmSafetyCheckIn:confirmSafetyCheckIn,
+  extendCheckInTimer:extendCheckInTimer,triggerCheckInEmergency:triggerCheckInEmergency,openCheckInModal:openCheckInModal,
+  testCheckInWorker:testCheckInWorker,runCheckInWorkerNow:runCheckInWorkerNow,openCheckInWorkerModal:openCheckInWorkerModal,saveEmergencyPh:saveEmergencyPh,
+  _maps:_maps
+});
+// ... existing code ...
+</script>
+<!-- ... existing code ... -->
