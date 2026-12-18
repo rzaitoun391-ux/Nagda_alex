@@ -1,67 +1,71 @@
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#070f1d">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="نجدة">
-<title>نجدة (NAGDA) — طوارئ الإسكندرية 24/7</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#070f1d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="نجدة">
+  <title>نجدة (NAGDA) — طوارئ الإسكندرية 24/7</title>
 
-<!-- بطاقة تثبيت التطبيق كـ PWA -->
-<link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" href="./icon-192.png">
+  <!-- بطاقة تثبيت التطبيق كـ PWA وأيقونة الشعار الرسمي -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./logo.png">
+  <link rel="apple-touch-icon" href="./logo.png">
 
-<!-- مكتبة خرائط Leaflet العالمية -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<!-- ملف التصميم الخاص بنجدة -->
-<link rel="stylesheet" href="./style.css">
+  <!-- مكتبة خرائط Leaflet العالمية -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <!-- ملف التصميم الخاص بنجدة -->
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 
-<!-- شاشة البداية -->
-<div id="splash" onclick="hideSplash()">
-<div id="splashLogo"></div>
-<div class="sp-ar">نجدة</div>
-<div class="sp-en">NAGDA</div>
-<div class="sp-tag">طوارئ الإسكندرية 24/7</div>
-<div class="sp-skip">اضغط للتخطي</div>
-</div>
+  <!-- شاشة البداية -->
+  <div id="splash" onclick="hideSplash()">
+    <div id="splashLogo"></div>
+    <div class="sp-ar">نجدة</div>
+    <div class="sp-en">NAGDA</div>
+    <div class="sp-tag">طوارئ الإسكندرية 24/7</div>
+    <div class="sp-skip">اضغط للتخطي</div>
+  </div>
 
-<!-- جسم التطبيق الرئيسي -->
-<div id="app">
-<div id="offlineBar" class="hidden">📵 لا يوجد اتصال بالإنترنت — وضع GIS أوفلاين + SMS مفعّل</div>
-<div id="view" class="stk" style="flex:1;min-height:100vh"></div>
-</div>
+  <!-- جسم التطبيق الرئيسي -->
+  <div id="app">
+    <div id="offlineBar" class="hidden">📵 لا يوجد اتصال بالإنترنت — وضع GIS أوفلاين + SMS مفعّل</div>
+    <div id="view" class="stk" style="flex:1;min-height:100vh"></div>
+  </div>
 
-<!-- زر خدمة العملاء العائم -->
-<button id="csFab" class="hidden" type="button" onclick="openCsDrawer()">
-<span>🎧</span>
-<span id="csFabTxt">خدمة العملاء</span>
-</button>
+  <!-- زر خدمة العملاء العائم -->
+  <button id="csFab" class="hidden" type="button" onclick="openCsDrawer()">
+    <span>🎧</span>
+    <span id="csFabTxt">خدمة العملاء</span>
+  </button>
 
-<!-- النافذة المنبثقة العامة -->
-<div id="modalBg" class="hidden" onclick="if(event.target===this)closeModal()">
-<div id="modalBox"></div>
-</div>
+  <!-- النافذة المنبثقة العامة -->
+  <div id="modalBg" class="hidden" onclick="if(event.target===this)closeModal()">
+    <div id="modalBox"></div>
+  </div>
 
-<!-- درج شات خدمة العملاء -->
-<div id="csBackdrop" class="hidden" onclick="if(event.target===this)closeCsDrawer()">
-<div id="csDrawer"></div>
-</div>
+  <!-- درج شات خدمة العملاء -->
+  <div id="csBackdrop" class="hidden" onclick="if(event.target===this)closeCsDrawer()">
+    <div id="csDrawer"></div>
+  </div>
 
-<!-- شريط الإشعارات السريعة -->
-<div id="toast" class="hidden"></div>
+  <!-- شريط الإشعارات السريعة -->
+  <div id="toast" class="hidden"></div>
 
-<!-- مدخلات الملفات المخفية (لصور التوثيق والنسخ الاحتياطي) -->
-<input id="docFile" type="file" accept="image/*" class="hidden" onchange="onDocImgFile(this)">
-<input id="jsonFile" type="file" accept=".json,application/json" class="hidden" onchange="onJsonFile(this)">
+  <!-- مدخلات الملفات المخفية (لصور التوثيق والنسخ الاحتياطي) -->
+  <input id="docFile" type="file" accept="image/*" class="hidden" onchange="onDocImgFile(this)">
+  <input id="jsonFile" type="file" accept=".json,application/json" class="hidden" onchange="onJsonFile(this)">
 
-<!-- تحميل المكتبات وملفات البرمجة بالترتيب -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="./data.js"></script>
-<script src="./map.js"></script>
-<script src="./app.js"></script>
+  <!-- تحميل المكتبات وملفات البرمجة بالترتيب الصحيح -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="./data.js"></script>
+  <script src="./map.js"></script>
+  <script src="./app.js"></script>
+  <script src="./extras.js"></script>
 </body>
 </html>
+```
