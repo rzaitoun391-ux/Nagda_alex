@@ -8,6 +8,25 @@
 var _maps = {};
 var _gpsWatchId = null, _gpsWatchTimer = null, _gpsBest = null;
 
+/* معالم مرجعية دقيقة في الإسكندرية لتحسين مطابقة GPS مع Google Maps */
+var NAGDA_LANDMARKS = [
+  { nm: 'صيدلية د. سيادة رضا (أبو قير)', area: 'سان ستيفانو', lat: 31.2448, lng: 29.9698 },
+  { nm: 'مستشفى الجهاز الهضمي والكبد (أبو قير)', area: 'سان ستيفانو', lat: 31.2452, lng: 29.9706 },
+  { nm: 'محطة ترام سان ستيفانو', area: 'سان ستيفانو', lat: 31.2458, lng: 29.9694 },
+  { nm: 'جامعة الإسكندرية الأهلية (أبيس)', area: 'جامعة الإسكندرية الأهلية (أبيس)', lat: 31.2145, lng: 29.9768 },
+  { nm: 'مكتبة الإسكندرية', area: 'الشاطبي', lat: 31.2089, lng: 29.9092 },
+  { nm: 'محطة سيدي جابر', area: 'سيدي جابر', lat: 31.2184, lng: 29.9424 }
+];
+
+function nearestLandmark(lat, lng) {
+  var best = null, bd = 0.25; /* داخل 250 متر فقط */
+  NAGDA_LANDMARKS.forEach(function (lm) {
+    var d = haversineKm(lat, lng, lm.lat, lm.lng);
+    if (d <= bd) { bd = d; best = lm; }
+  });
+  return best;
+}
+
 /**
  * استخراج خط العرض والطول من أي رابط Google Maps أو إحداثيات منسوخة
  */
@@ -18,7 +37,6 @@ function parseAnyLocationInput(raw) {
   } catch (e) {}
   if (!s) return null;
 
-  /* منع الروابط المختصرة التي لا تحتوي على إحداثيات مباشرة */
   if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(s)) {
     return { error: 'الرابط ده مختصر — اضغطي مطوّلاً على النقطة الزرقاء في Google Maps وانسخي الأرقام.' };
   }
@@ -26,7 +44,7 @@ function parseAnyLocationInput(raw) {
   var lat = null, lng = null, m;
   if ((m = s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/))) {
     lat = +m[1]; lng = +m[2];
-  } else if ((m = s.match(/(?:[?&](?:q|query|ll)=|geo:)(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/i))) {
+  } else if ((m = s.match(/(?:[?&](?:q|query|ll|center|destination)=|geo:)(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/i))) {
     lat = +m[1]; lng = +m[2];
   } else if ((m = s.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/))) {
     lat = +m[1]; lng = +m[2];
@@ -35,11 +53,10 @@ function parseAnyLocationInput(raw) {
   }
 
   if (!isValidLatLng(lat, lng)) return null;
-  /* تصحيح تلقائي في حال لصق خط الطول قبل خط العرض داخل نطاق الإسكندرية */
   if (lat < 30.2 && lat > 29.0 && lng > 30.2 && lng < 32.0) {
     var t = lat; lat = lng; lng = t;
   }
-  return { lat: lat, lng: lng };
+  return { lat: lat, lng: lng, landmark: nearestLandmark(lat, lng) };
 }
 
 /**
@@ -59,11 +76,13 @@ function reverseGeocodeOnline(lat, lng, cb) {
     .then(function (j) {
       if (j && j.address) {
         var a = j.address;
+        var lm = nearestLandmark(lat, lng);
         if (cb) {
           cb({
-            area: nearestAlexArea(lat, lng).nm,
-            street: a.road || a.pedestrian || a.neighbourhood || '',
-            bldgNo: a.house_number || ''
+            area: (lm && lm.area) || nearestAlexArea(lat, lng).nm,
+            street: a.road || a.pedestrian || a.neighbourhood || (lm ? 'شارع أبو قير' : ''),
+            bldgNo: a.house_number || '',
+            landmark: lm ? lm.nm : ''
           });
         }
         return;
@@ -74,7 +93,7 @@ function reverseGeocodeOnline(lat, lng, cb) {
 }
 
 /**
- * إيقاف تتبع الـ GPS وتثبيت أدق قراءة تم التقاطها
+ * إيقاف تتبع الـ GPS وتثبيت أدق قراءة تم التقاطها ومطابقتها مع معالم Google Maps
  */
 function stopGpsWatch(finalize, onDone, onGeo) {
   if (_gpsWatchId != null) {
@@ -89,8 +108,13 @@ function stopGpsWatch(finalize, onDone, onGeo) {
   _gpsBest = null;
 
   if (finalize && best) {
+    var lm = nearestLandmark(best.lat, best.lng);
+    if (lm) {
+      best.area = lm.area;
+      best.landmark = lm.nm;
+    }
     if (onDone) onDone(best);
-    toast('GPS: ' + best.area + ' • ±' + best.acc + 'م ✓');
+    toast('GPS ↔ Google Maps: ' + best.area + (lm ? ' (' + lm.nm + ')' : '') + ' • ±' + best.acc + 'م ✓');
     if (onGeo) {
       reverseGeocodeOnline(best.lat, best.lng, function (info) {
         if (info) onGeo(Object.assign({}, best, info));
@@ -104,18 +128,18 @@ function stopGpsWatch(finalize, onDone, onGeo) {
  */
 function quickGps(onDone, onGeo, onProgress) {
   if (!navigator.geolocation) {
-    toast('المتصفح لا يدعم GPS — حدّدي الدبوس يدوياً');
+    toast('المتصفح لا يدعم GPS — حدّدي الدبوس يدوياً أو افتحي Google Maps');
     return;
   }
   stopGpsWatch(false);
   var ts = Date.now();
-  toast('🛰️ جاري التقاط أدق إشارة GPS...');
+  toast('🛰️ جاري ربط GPS بنظام Google Maps...');
 
   _gpsWatchTimer = setTimeout(function () {
     if (_gpsBest) stopGpsWatch(true, onDone, onGeo);
     else {
       stopGpsWatch(false);
-      toast('تعذر التقاط GPS — تأكدي من تشغيل الموقع');
+      toast('تعذر التقاط GPS — تأكدي من تفعيل الموقع الدقيق');
     }
   }, 12000);
 
@@ -124,7 +148,16 @@ function quickGps(onDone, onGeo, onProgress) {
       var lat = pos.coords.latitude;
       var lng = pos.coords.longitude;
       var acc = Math.max(1, Math.round(pos.coords.accuracy || 999));
-      var sample = { lat: lat, lng: lng, acc: acc, area: nearestAlexArea(lat, lng).nm, ts: ts };
+      var lm = nearestLandmark(lat, lng);
+      var sample = {
+        lat: lat,
+        lng: lng,
+        acc: acc,
+        area: (lm && lm.area) || nearestAlexArea(lat, lng).nm,
+        landmark: lm ? lm.nm : '',
+        googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=' + lat.toFixed(6) + ',' + lng.toFixed(6),
+        ts: ts
+      };
 
       if (!_gpsBest || acc <= _gpsBest.acc) {
         _gpsBest = sample;
@@ -142,6 +175,20 @@ function quickGps(onDone, onGeo, onProgress) {
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
+}
+
+/**
+ * فتح تطبيق Google Maps مباشرة على موقع المستخدم
+ */
+function openInGoogleMapsApp(lat, lng) {
+  var la = Number(lat || 31.2156).toFixed(6);
+  var ln = Number(lng || 29.9553).toFixed(6);
+  var url = 'https://www.google.com/maps/search/?api=1&query=' + la + ',' + ln;
+  try {
+    window.open(url, '_blank', 'noopener');
+  } catch (e) {
+    location.href = url;
+  }
 }
 
 /**
@@ -316,22 +363,25 @@ function destroyAllMaps() {
 }
 
 /**
- * رابط تضمين خرائط جوجل الرسمية بالعربي
+ * رابط تضمين خرائط جوجل الرسمية بالعربي (متوافق مع إحداثيات GPS)
  */
 function buildGoogleEmbedUrl(lat, lng, mapType) {
-  return 'https://maps.google.com/maps?q=' + Number(lat).toFixed(6) + ',' + Number(lng).toFixed(6) + '&hl=ar&z=17&t=' + (mapType || 'm') + '&ie=UTF8&output=embed';
+  var t = mapType === 'sat' ? 'k' : (mapType === 'h' ? 'h' : (mapType || 'm'));
+  return 'https://maps.google.com/maps?q=' + Number(lat).toFixed(6) + ',' + Number(lng).toFixed(6) + '&hl=ar&z=18&t=' + t + '&ie=UTF8&output=embed';
 }
 
 /**
- * أزرار فتح الموقع في تطبيقات الملاحة الخارجية (Google Maps / Waze / geo:)
+ * أزرار فتح الموقع في تطبيقات الملاحة الخارجية (Google Maps / Waze / نسخ الإحداثيات)
  */
 function externalNavLinksHtml(lat, lng) {
   var la = Number(lat).toFixed(6);
   var ln = Number(lng).toFixed(6);
+  var gSearch = 'https://www.google.com/maps/search/?api=1&query=' + la + ',' + ln;
+  var gDir = 'https://www.google.com/maps/dir/?api=1&destination=' + la + ',' + ln + '&travelmode=driving';
   return '<div class="g2">' +
-    '<a class="btn btn-ok btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + la + ',' + ln + '">🗺️ Google Maps</a>' +
+    '<a class="btn btn-ok btn-sm" target="_blank" rel="noopener" href="' + gSearch + '">🗺️ فتح في Google Maps</a>' +
+    '<a class="btn btn-pri btn-sm" target="_blank" rel="noopener" href="' + gDir + '">🧭 توجيه Google Maps</a>' +
     '<a class="btn btn-cyan btn-sm" target="_blank" rel="noopener" href="https://waze.com/ul?ll=' + la + ',' + ln + '&navigate=yes">🚗 Waze</a>' +
-    '<a class="btn btn-soft btn-sm" href="geo:' + la + ',' + ln + '?q=' + la + ',' + ln + '(Nagda)">📱 تطبيق الخرائط</a>' +
-    '<button type="button" class="btn btn-soft btn-sm" onclick="copyTxt(\'' + la + ', ' + ln + '\')">📋 نسخ الرقم</button>' +
+    '<button type="button" class="btn btn-soft btn-sm" onclick="copyTxt(\'' + la + ', ' + ln + '\')">📋 نسخ الإحداثيات</button>' +
   '</div>';
 }
