@@ -1,13 +1,22 @@
 'use strict';
 
 // ============================================================================
-// NAGDA V2 (نجدة) — nagda_v2.js (النسخة الكاملة والمراجعة 100%)
-// الحسابات (إيميل + باسورد + Google/FB/MS + تغيير الرقم) + حماية القُصّر
-// + المايك المصري + تصنيف الخطورة + ETA/OSRM + الهوية QR + خرائط GIS (OSM)
+// NAGDA V3 (نجدة) — nagda_v2.js
+// الحسابات + حماية القُصّر + 8 لغات + المايك المصري + تصنيف الخطورة
+// + التوجيه ETA/OSRM + الهوية QR + خرائط GIS (OSM) + بيانات عرض جاهزة
 // ============================================================================
 
 (function () {
 
+// حقن تحسينات مظهر بسيطة (تصغير الزرار العايم ومنع تغطية جدول الـ GIS)
+if (!document.getElementById('v3PatchCss')) {
+  var st = document.createElement('style');
+  st.id = 'v3PatchCss';
+  st.textContent = '.main{padding-bottom:156px !important}#csFab{padding:8px 12px !important;font-size:12px !important;box-shadow:0 6px 18px rgba(0,229,255,.26)}';
+  document.head.appendChild(st);
+}
+
+// 1) تهيئة حالة V3 وإصلاح صلاحية إظهار رقم الفني
 function ensureV2State() {
   if (!S.authMode) S.authMode = 'register';
   if (!S.fbAuthCfg) S.fbAuthCfg = { apiKey: '', authDomain: '', projectId: '' };
@@ -28,6 +37,10 @@ function ensureV2State() {
     STATUS_CLS.in_progress = 'pri';
   }
 }
+
+window.canSeeTechPhone = function (o) {
+  return !!(o && (o.st === 'accepted' || o.st === 'moving' || o.st === 'arrived' || o.st === 'in_progress' || o.st === 'done'));
+};
 
 var _origLoadV2 = window.loadAll;
 window.loadAll = function () {
@@ -52,6 +65,7 @@ window.destroyAllMaps = function () {
   });
 };
 
+// 2) قاموس الترجمة الشامل للـ 8 لغات
 var V2_LANGS = {
   ar: { dir: 'rtl', nm: 'العربية' },
   en: { dir: 'ltr', nm: 'English' },
@@ -63,10 +77,66 @@ var V2_LANGS = {
   ru: { dir: 'ltr', nm: 'Русский' }
 };
 
+var V2_I18N = {
+  home: { ar: 'الرئيسية', en: 'Home', fr: 'Accueil', de: 'Start', es: 'Inicio', it: 'Home', tr: 'Ana Sayfa', ru: 'Главная' },
+  map: { ar: 'الخريطة', en: 'Map', fr: 'Carte', de: 'Karte', es: 'Mapa', it: 'Mappa', tr: 'Harita', ru: 'Карта' },
+  techs: { ar: 'الفنيون', en: 'Techs', fr: 'Techs', de: 'Techniker', es: 'Técnicos', it: 'Tecnici', tr: 'Ustalar', ru: 'Мастера' },
+  orders: { ar: 'طلباتي', en: 'Orders', fr: 'Ordres', de: 'Aufträge', es: 'Pedidos', it: 'Ordini', tr: 'Siparişler', ru: 'Заказы' },
+  guardian: { ar: 'ولي الأمر', en: 'Guardian', fr: 'Tuteur', de: 'Vormund', es: 'Tutor', it: 'Tutore', tr: 'Veli', ru: 'Опекун' },
+  account: { ar: 'حسابي', en: 'Account', fr: 'Compte', de: 'Konto', es: 'Cuenta', it: 'Account', tr: 'Hesap', ru: 'Аккаунт' },
+  tagline: { ar: 'طوارئ الإسكندرية 24/7 • GIS + ETA + Gemini AI', en: 'Alexandria 24/7 Emergency • GIS + ETA + Gemini AI', fr: 'Urgences Alexandrie 24/7 • GIS + ETA + IA', de: 'Alexandria 24/7 Notdienst • GIS + ETA + KI', es: 'Emergencias Alejandría 24/7 • GIS + ETA + IA', it: 'Emergenze Alessandria 24/7 • GIS + ETA + IA', tr: 'İskenderiye 24/7 Acil • GIS + ETA + AI', ru: 'Александрия 24/7 • GIS + ETA + ИИ' },
+  regTab: { ar: '🆕 تسجيل جديد (أول مرة)', en: '🆕 New Account', fr: '🆕 Nouveau compte', de: '🆕 Registrieren', es: '🆕 Cuenta nueva', it: '🆕 Registrati', tr: '🆕 Yeni Kayıt', ru: '🆕 Регистрация' },
+  loginTab: { ar: '🔑 لديّ حساب (دخول)', en: '🔑 Sign In', fr: '🔑 Connexion', de: '🔑 Anmelden', es: '🔑 Iniciar sesión', it: '🔑 Accedi', tr: '🔑 Giriş Yap', ru: '🔑 Войти' },
+  welcome: { ar: 'أهلاً يا', en: 'Welcome,', fr: 'Bienvenue,', de: 'Willkommen,', es: 'Hola,', it: 'Ciao,', tr: 'Hoş geldin,', ru: 'Привет,' },
+  safety: { ar: '🛡️ اطمئنان', en: '🛡️ Check-In', fr: '🛡️ Sécurité', de: '🛡️ Schutz', es: '🛡️ Alerta', it: '🛡️ Sicurezza', tr: '🛡️ Güvenlik', ru: '🛡️ Таймер' },
+  gpsNow: { ar: '⚡ تحديد موقعي بالـ GPS الآن', en: '⚡ Detect My GPS Now', fr: '⚡ Détecter mon GPS', de: '⚡ GPS ermitteln', es: '⚡ Detectar GPS', it: '⚡ Rileva GPS', tr: '⚡ GPS Konumumu Bul', ru: '⚡ Определить GPS' },
+  editAddr: { ar: '🏠 تعديل العنوان', en: '🏠 Edit Address', fr: '🏠 Adresse', de: '🏠 Adresse', es: '🏠 Dirección', it: '🏠 Indirizzo', tr: '🏠 Adres', ru: '🏠 Адрес' },
+  voiceBtn: { ar: 'اطلب بصوتك (مصري)', en: 'Voice Assistant', fr: 'Assistant vocal', de: 'Sprachassistent', es: 'Asistente de voz', it: 'Assistente vocale', tr: 'Sesli Asistan', ru: 'Голосовой помощник' },
+  triageBtn: { ar: 'تصنيف خطورة الحالة', en: 'Severity Triage', fr: 'Niveau de risque', de: 'Risikoprüfung', es: 'Nivel de riesgo', it: 'Valuta rischio', tr: 'Risk Sınıflandırma', ru: 'Оценка риска' },
+  minorBtn: { ar: '🛡️ طلب آمن للقاصر (Safe Request)', en: '🛡️ Safe Request for Minors', fr: '🛡️ Demande sécurisée mineur', de: '🛡️ Sicherer Minderjährigen-Auftrag', es: '🛡️ Solicitud segura menor', it: '🛡️ Richiesta sicura minori', tr: '🛡️ Reşit Olmayan Güvenli Talep', ru: '🛡️ Безопасный запрос' },
+  reqTitle: { ar: '⚡ اطلب خدمة طوارئ (توجيه بأسرع وصول ETA)', en: '⚡ Request Emergency Service (Fastest ETA)', fr: '⚡ Demander un service (ETA rapide)', de: '⚡ Notdienst anfordern (Schnellste ETA)', es: '⚡ Solicitar servicio (ETA rápido)', it: '⚡ Richiedi servizio (ETA rapido)', tr: '⚡ Acil Servis Çağır (En Hızlı ETA)', ru: '⚡ Вызвать мастера (Быстрый ETA)' },
+  emergTitle: { ar: '🚨 خطوط الطوارئ الرسمية في مصر', en: '🚨 Egypt Official Emergency Hotlines', fr: '🚨 Urgences Égypte', de: '🚨 Notrufnummern Ägypten', es: '🚨 Emergencias Egipto', it: '🚨 Emergenze Egitto', tr: '🚨 Mısır Acil Hatlar', ru: '🚨 Экстренные службы Египта' },
+  mapInter: { ar: '🛰️ تفاعلية', en: '🛰️ Interactive', fr: '🛰️ Interactive', de: '🛰️ Interaktiv', es: '🛰️ Interactiva', it: '🛰️ Interattiva', tr: '🛰️ Etkileşimli', ru: '🛰️ Карта' },
+  mapGoogle: { ar: '🗺️ جوجل', en: '🗺️ Google', fr: '🗺️ Google', de: '🗺️ Google', es: '🗺️ Google', it: '🗺️ Google', tr: '🗺️ Google', ru: '🗺️ Google' },
+  mapGis: { ar: '📊 ذكاء GIS', en: '📊 GIS AI', fr: '📊 SIG IA', de: '📊 GIS KI', es: '📊 GIS IA', it: '📊 GIS IA', tr: '📊 GIS AI', ru: '📊 GIS ИИ' },
+  gisTitle: { ar: '🛰️ نظام دعم القرار المكاني (GIS — الإسكندرية)', en: '🛰️ Spatial Decision Support (GIS — Alexandria)', fr: '🛰️ Aide à la décision SIG (Alexandrie)', de: '🛰️ GIS-Entscheidungssystem (Alexandria)', es: '🛰️ Soporte espacial GIS (Alejandría)', it: '🛰️ Supporto spaziale GIS (Alessandria)', tr: '🛰️ Mekansal Karar Sistemi (GIS)', ru: '🛰️ ГИС-аналитика (Александрия)' },
+  gisDemand: { ar: '🔥 التنبؤ وتمركز الفنيين', en: '🔥 Demand & Tech Hubs', fr: '🔥 Prévision & Hubs', de: '🔥 Bedarf & Standorte', es: '🔥 Demanda y bases', it: '🔥 Domanda e basi', tr: '🔥 Talep ve Merkezler', ru: '🔥 Прогноз и базы' },
+  gisRel: { ar: '📈 مؤشر موثوقية المناطق', en: '📈 Area Reliability KPI', fr: '📈 Fiabilité par zone', de: '📈 Zuverlässigkeitsindex', es: '📈 Fiabilidad por zona', it: '📈 Affidabilità aree', tr: '📈 Bölge Güvenilirliği', ru: '📈 Надежность районов' },
+  changePhone: { ar: '📱 تعديل رقم الهاتف', en: '📱 Update Phone', fr: '📱 Changer téléphone', de: '📱 Telefon ändern', es: '📱 Cambiar teléfono', it: '📱 Cambia telefono', tr: '📱 Telefon Güncelle', ru: '📱 Изменить номер' },
+  langTheme: { ar: '🎨 اللغة والمظهر', en: '🎨 Language & Theme', fr: '🎨 Langue & Thème', de: '🎨 Sprache & Design', es: '🎨 Idioma y tema', it: '🎨 Lingua e tema', tr: '🎨 Dil ve Tema', ru: '🎨 Язык и тема' },
+  logoutBtn: { ar: '🚪 تسجيل خروج / تبديل', en: '🚪 Sign Out / Switch', fr: '🚪 Déconnexion', de: '🚪 Abmelden', es: '🚪 Cerrar sesión', it: '🚪 Esci', tr: '🚪 Çıkış / Değiştir', ru: '🚪 Выход / Смена' },
+  aboutBtn: { ar: 'ℹ️ عن التطبيق', en: 'ℹ️ About App', fr: 'ℹ️ À propos', de: 'ℹ️ Über', es: 'ℹ️ Acerca de', it: 'ℹ️ Info', tr: 'ℹ️ Hakkında', ru: 'ℹ️ О приложении' },
+  installBtn: { ar: '📲 تثبيت التطبيق', en: '📲 Install App', fr: '📲 Installer', de: '📲 Installieren', es: '📲 Instalar', it: '📲 Installa', tr: '📲 Uygulamayı Yükle', ru: '📲 Установить' },
+  svc_plumb: { ar: 'سباكة طوارئ', en: 'Emergency Plumbing', fr: 'Plomberie', de: 'Klempner', es: 'Fontanería', it: 'Idraulico', tr: 'Tesisatçı', ru: 'Сантехник' },
+  svc_elec: { ar: 'كهرباء طوارئ', en: 'Emergency Electrical', fr: 'Électricité', de: 'Elektriker', es: 'Electricidad', it: 'Elettricista', tr: 'Elektrikçi', ru: 'Электрик' },
+  svc_lock: { ar: 'فتح أقفال', en: 'Locksmith', fr: 'Serrurier', de: 'Schlüsseldienst', es: 'Cerrajería', it: 'Fabbro', tr: 'Çilingir', ru: 'Вскрытие замков' },
+  svc_ac: { ar: 'تكييف وتبريد', en: 'AC & Cooling', fr: 'Climatisation', de: 'Klimaanlage', es: 'Aire Acond.', it: 'Climatizzatore', tr: 'Klima', ru: 'Кондиционер' },
+  svc_road: { ar: 'طوارئ طرق', en: 'Roadside Rescue', fr: 'Dépannage route', de: 'Pannenhilfe', es: 'Asistencia vial', it: 'Soccorso stradale', tr: 'Yol Yardım', ru: 'Помощь на дороге' }
+};
+
+function tv2(k) {
+  var row = V2_I18N[k];
+  if (!row) return k;
+  return row[S.lang] || row.en || row.ar;
+}
+function v2SvcName(s) {
+  return tv2('svc_' + s.id) || s.nm;
+}
+
+var _origApplyThemeV3 = window.applyTheme;
+window.applyTheme = function () {
+  if (_origApplyThemeV3) _origApplyThemeV3();
+  var cfg = V2_LANGS[S.lang] || V2_LANGS.ar;
+  document.documentElement.setAttribute('dir', cfg.dir);
+  document.documentElement.setAttribute('lang', S.lang || 'ar');
+  if ($('csFabTxt')) $('csFabTxt').textContent = 'AI';
+};
+
+// أدوات مساعدة
 function normEmail(e) { return String(e || '').trim().toLowerCase(); }
 function isValidEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normEmail(e)); }
 function provLabel(p) {
-  return ({ google: 'Google', facebook: 'Facebook', microsoft: 'Microsoft', password: 'بريد إلكتروني' })[p] || 'بريد إلكتروني';
+  return ({ google: 'Google', facebook: 'Facebook', microsoft: 'Microsoft', password: 'Email' })[p] || 'Email';
 }
 function isMinorAcc(acc) {
   if (!acc) return false;
@@ -125,7 +195,7 @@ window.v2UpdateTechGps = function (tid) {
   });
 };
 
-// 2) محرك التوجيه حسب زمن الوصول (ETA + OSRM Live Routing)
+// 3) محرك التوجيه حسب زمن الوصول (ETA + OSRM Live Routing)
 function getAlexTrafficInfo() {
   var hr = new Date().getHours();
   if ((hr >= 8 && hr <= 10) || (hr >= 14 && hr <= 17) || (hr >= 19 && hr <= 22)) {
@@ -183,7 +253,7 @@ window.findBestTech = function (svcId, lat, lng, excludeIds) {
   return cands[0];
 };
 
-// 3) تصنيف خطورة الحالة تلقائياً (قواعد محلية + Gemini AI)
+// 4) تصنيف خطورة الحالة تلقائياً (قواعد محلية + Gemini AI)
 function classifySeverityLocal(text) {
   var q = String(text || '').toLowerCase(), svc = 'plumb';
   if (/كهرب|قاطع|فيش|ماس|شرر|صعق|سلك|نور|لوحة|elec|spark|shock/.test(q)) svc = 'elec';
@@ -238,7 +308,7 @@ function classifySeverityLocal(text) {
 function v2CallGeminiTriage(text, imgDataUrl, cb) {
   var cfg = S.geminiCfg || {};
   if (!cfg.enabled || isOffline() || (!cfg.apiKey && !cfg.proxyUrl)) { cb(null); return; }
-  var parts = [{ text: 'صنّف هذه المشكلة في سطرين بالعربية المصرية: درجة الخطورة (خطر مباشر/فني عاجل/صيانة عادية)، أهم خطوة أمان، ونوع الفني المناسب. المشكلة: ' + (text || 'تحليل الصورة المرفقة') }];
+  var parts = [{ text: 'صنّف هذه المشكلة في سطرين بلغة المستخدم (' + (S.lang || 'ar') + '): درجة الخطورة (خطر مباشر/فني عاجل/صيانة عادية)، أهم خطوة أمان، ونوع الفني المناسب. المشكلة: ' + (text || 'تحليل الصورة المرفقة') }];
   if (imgDataUrl && imgDataUrl.indexOf('base64,') > 0) {
     var mime = (imgDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/) || [null, 'image/jpeg'])[1];
     parts.push({ inlineData: { mimeType: mime, data: imgDataUrl.split('base64,')[1] } });
@@ -271,23 +341,23 @@ function renderTriageResultHtml(res, aiNote, rawTxt) {
   _v2LastTriageTxt = rawTxt || '';
   var boxCls = res.level === 'critical' ? 'box-red' : (res.level === 'urgent' ? 'box-warn' : 'box-ok');
   var sv = SERVICES.find(function (x) { return x.id === res.svc; }) || SERVICES[0];
-  var h = '<div class="' + boxCls + ' stk"><div class="btw"><strong>' + esc(res.label) + '</strong><span class="pill ' + res.badgeCls + '">' + esc(sv.ic + ' ' + sv.nm) + '</span></div>' +
+  var h = '<div class="' + boxCls + ' stk"><div class="btw"><strong>' + esc(res.label) + '</strong><span class="pill ' + res.badgeCls + '">' + esc(sv.ic + ' ' + v2SvcName(sv)) + '</span></div>' +
     '<ul style="margin:0;padding-inline-start:18px" class="xs">' + res.steps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ul>' +
-    (aiNote ? '<div class="box-pri xs">✨ <strong>تحليل Gemini AI:</strong><br>' + esc(aiNote) + '</div>' : '');
+    (aiNote ? '<div class="box-pri xs">✨ <strong>Gemini AI:</strong><br>' + esc(aiNote) + '</div>' : '');
   if (res.level === 'critical') {
     h += '<div class="g2">' + res.hotlines.map(function (hl) { return '<a class="btn btn-red btn-sm" href="tel:' + hl.n + '">' + hl.nm + ' (' + hl.n + ')</a>'; }).join('') + '</div>';
     if (isMinorAcc(S.customer)) {
       h += '<div class="xs b">🛡️ لحماية القاصر: تم تخطي انتظار ولي الأمر وإرسال تنبيه طارئ له بموقعك!</div>';
     }
   } else {
-    h += '<button type="button" class="btn btn-org w100" onclick="v2OrderFromTriage(\'' + jsArg(res.svc) + '\',\'' + jsArg(res.level) + '\')">⚡ اطلب ' + esc(sv.nm) + ' بالأولوية المحددة</button>';
+    h += '<button type="button" class="btn btn-org w100" onclick="v2OrderFromTriage(\'' + jsArg(res.svc) + '\',\'' + jsArg(res.level) + '\')">⚡ ' + esc(v2SvcName(sv)) + '</button>';
   }
   return h + '</div>';
 }
 
 window.v2OpenTriageModal = function (prefill) {
   _v2TriageImg = '';
-  modal('<div class="stk"><div class="btw"><strong>🧠 تصنيف خطورة الحالة تلقائياً</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+  modal('<div class="stk"><div class="btw"><strong>🧠 ' + esc(tv2('triageBtn')) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
     '<div class="xs mut">اشرحي المشكلة (أو ارفعي صورة العطل) لتصنيف الخطورة فوراً.</div>' +
     '<textarea id="trTxt" class="inp" rows="3" placeholder="مثال: فيه ريحة غاز / الماسورة ضربت / التكييف مش بيسقع...">' + esc(prefill || '') + '</textarea>' +
     '<div class="row"><button type="button" class="btn btn-soft btn-sm" onclick="$(\'trImgInp\').click()">📷 إرفاق صورة العطل</button><span id="trImgSt" class="xs mut">اختياري</span><input id="trImgInp" type="file" accept="image/*" class="hidden" onchange="v2OnTriageImg(this)"></div>' +
@@ -324,10 +394,10 @@ window.v2RunTriage = function () {
   }
 };
 
-// 4) المساعد الصوتي باللهجة المصرية (ضغطة واحدة بدون Select)
+// 5) المساعد الصوتي باللهجة المصرية (ضغطة واحدة بدون Select)
 window.v2OpenVoiceModal = function () {
   _v2VoiceListening = false;
-  modal('<div class="stk ctr"><div class="btw w100"><strong>🎤 المساعد الصوتي (اللهجة المصرية)</strong><button type="button" class="btn btn-soft btn-sm" onclick="v2StopVoice();closeModal()">✕</button></div>' +
+  modal('<div class="stk ctr"><div class="btw w100"><strong>🎤 ' + esc(tv2('voiceBtn')) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="v2StopVoice();closeModal()">✕</button></div>' +
     '<div class="xs mut">اضغطي <strong>ضغطة واحدة سريعة</strong> على الميكروفون واتكلمي بالمصري، أو جرّبي الأمثلة الجاهزة.</div>' +
     '<button id="v2MicBig" type="button" class="btn btn-org" style="width:86px;height:86px;border-radius:50%;font-size:34px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation" onclick="v2StartVoice()">🎤</button>' +
     '<div id="v2MicSt" class="xs b" style="color:var(--cyan-ink)">جاهز للاستماع (ar-EG)</div>' +
@@ -356,7 +426,7 @@ window.v2StartVoice = function () {
   if (!SR) { toast('المتصفح لا يدعم الميكروفون — استخدمي Chrome أو جرّبي الأمثلة'); return; }
   try {
     _v2VoiceRec = new SR();
-    _v2VoiceRec.lang = 'ar-EG';
+    _v2VoiceRec.lang = S.lang === 'ar' ? 'ar-EG' : (S.lang || 'ar-EG');
     _v2VoiceRec.interimResults = false;
     _v2VoiceRec.maxAlternatives = 1;
     _v2VoiceListening = true;
@@ -401,7 +471,7 @@ function v2ProcessVoiceTranscript(txt) {
   }
 }
 
-// 5) الهوية الرقمية الموثوقة للفني (QR Code + كود التحقق للزيارة)
+// 6) الهوية الرقمية الموثوقة للفني (QR Code + كود التحقق للزيارة)
 function ensureTechCode(t) {
   if (!t.techCode) {
     var num = String(Math.abs(hashStr(t.id + (t.nid || '')))).replace(/\D/g, '').slice(0, 4) || '1024';
@@ -438,13 +508,13 @@ window.v2OpenTechQr = function (techId, orderId) {
     '<div class="qr-card stk ctr">' +
       '<div class="row" style="justify-content:center">' +
         (selfie ? '<img src="' + selfie + '" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid #00e5ff">' : '<div style="width:62px;height:62px;border-radius:50%;background:#132645;border:2px solid #00e5ff;display:flex;align-items:center;justify-content:center;font-size:28px">👷</div>') +
-        '<div style="text-align:start"><div class="b lg">' + esc(t.nm) + '</div><div class="xs" style="color:#9fb0c7">' + sv.ic + ' ' + esc(sv.nm) + ' • ' + esc(t.area) + '</div>' +
+        '<div style="text-align:start"><div class="b lg">' + esc(t.nm) + '</div><div class="xs" style="color:#9fb0c7">' + sv.ic + ' ' + esc(v2SvcName(sv)) + ' • ' + esc(t.area) + '</div>' +
         '<span class="pill ' + (t.verified === 'approved' ? 'ok' : 'warn') + '">' + (t.verified === 'approved' ? '✅ موثّق بالرقم القومي من نجدة' : '⏳ قيد المراجعة') + '</span></div>' +
       '</div>' +
       '<div id="v2QrMount" class="qr-box"></div>' +
       '<div class="mono b" style="color:#00e5ff;letter-spacing:2px">' + esc(code) + '</div>' +
-      '<div class="xs" style="color:#b6c7dc">⭐ التقييم: ' + (rt.cnt ? rt.avg + ' (' + rt.cnt + ' رأي)' : 'جديد') + ' • المحافظة: ' + esc(t.nidGov || 'الإسكندرية') + '</div>' +
-      (o ? '<div class="box-ok xs" style="color:#fff">🔐 كود تحقق الزيارة النشط للطلب #' + esc(o.id) + ': <strong class="mono lg">' + esc(o.visitOtp || o.pin) + '</strong></div>' : '') +
+      '<div class="xs" style="color:#b6c7dc">⭐ ' + (rt.cnt ? rt.avg + ' (' + rt.cnt + ')' : 'New') + ' • ' + esc(t.nidGov || 'الإسكندرية') + '</div>' +
+      (o ? '<div class="box-ok xs" style="color:#fff">🔐 OTP #' + esc(o.id) + ': <strong class="mono lg">' + esc(o.visitOtp || o.pin) + '</strong></div>' : '') +
     '</div>' +
     '<div class="row"><input id="v2VerifyInp" class="inp mono" placeholder="تحقق يدوي: NGD-T-..."><button type="button" class="btn btn-cyan btn-sm" onclick="v2VerifyTechCode()">تحقق</button></div></div>');
 
@@ -465,7 +535,7 @@ window.v2VerifyTechCode = function () {
   toast(t.verified === 'approved' ? ('✅ فني موثّق ومعتمد: ' + t.nm) : ('⚠️ الفني مسجّل لكن غير معتمد بعد: ' + t.nm));
 };
 
-// 6) نظام حماية القُصّر (< 18 سنة)
+// 7) نظام حماية القُصّر (< 18 سنة)
 function v2LogMinorCriticalAlert(reason) {
   var c = S.customer || {}, ad = formatShortAddr(S.gps);
   var item = {
@@ -474,24 +544,23 @@ function v2LogMinorCriticalAlert(reason) {
     reason: reason, ad: ad, lat: S.gps.lat, lng: S.gps.lng, t: tm()
   };
   S.minorAlerts.unshift(item);
-  S.securityAlerts.unshift({ id: item.id, cl: item.childNm, ph: c.ph || '', msg: '🚨 خطر فوري لقاصر (تم تخطي انتظار ولي الأمر): ' + reason + ' — ' + ad, lat: S.gps.lat, lng: S.gps.lng, t: tm() });
+  S.securityAlerts.unshift({ id: item.id, cl: item.childNm, ph: c.ph || '', msg: '🚨 خطر فوري لقاصر (تخطي انتظار ولي الأمر): ' + reason + ' — ' + ad, lat: S.gps.lat, lng: S.gps.lng, t: tm() });
   saveAll();
 }
 window.v2OpenMinorSafeModal = function () {
   var c = S.customer;
-  modal('<div class="stk"><div class="btw"><strong>🛡️ طلب آمن للقاصر (Safe Request)</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
-    '<div class="box-red stk"><strong class="sm">🚨 1. هل هناك خطر فوري الآن؟ (حريق / غاز / كهرباء)</strong>' +
+  modal('<div class="stk"><div class="btw"><strong>' + esc(tv2('minorBtn')) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+    '<div class="box-red stk"><strong class="sm">🚨 1. خطر فوري؟ (حريق / غاز / كهرباء)</strong>' +
       '<div class="xs">في حالات الخطر المباشر <strong>لا ننتظر موافقة ولي الأمر</strong> — يتم الاتصال بالجهات المختصة فوراً وإرسال موقعك لولي الأمر تلقائياً!</div>' +
       '<div class="g3">' +
-        '<button type="button" class="btn btn-red btn-sm" onclick="v2TriggerMinorDanger(\'حريق / دخان\',\'180\')">🚒 حريق 180</button>' +
-        '<button type="button" class="btn btn-red btn-sm" onclick="v2TriggerMinorDanger(\'تسرب غاز\',\'129\')">🔥 غاز 129</button>' +
-        '<button type="button" class="btn btn-red btn-sm" onclick="v2TriggerMinorDanger(\'خطر كهربائي\',\'121\')">⚡ كهرباء 121</button>' +
+        '<button type="button" class="btn btn-red btn-sm" onclick="v2TriggerMinorDanger(\'حريق / دخان\',\'180\')">🚒 180</button>' +
+        '<button type="button" class="btn btn-red btn-sm" onclick="v2TriggerMinorDanger(\'تسرب غاز\',\'129\')">🔥 129</button>' +
+        '<button type="button" class="btn btn-red btn-sm" onclick="v2TriggerMinorDanger(\'خطر كهربائي\',\'121\')">⚡ 121</button>' +
       '</div></div>' +
-    '<div class="box-pri stk"><strong class="sm">🔧 2. حالة صيانة عادية (سباكة، تكييف، أقفال...)</strong>' +
-      '<div class="xs">يُشترط موافقة ولي الأمر + حضور شخص بالغ مسؤول + إخفاء العنوان التفصيلي حتى الموافقة + كود زيارة OTP وإشعارات الوصول والبدء والانتهاء.</div>' +
-      '<div class="xs">👨‍👩‍👧 ولي الأمر المسجّل: <strong>' + esc((c && c.guardianNm) || 'غير محدد') + '</strong> (<span class="mono">' + esc((c && (c.guardianEmail || c.guardianPh)) || '—') + '</span>)</div>' +
+    '<div class="box-pri stk"><strong class="sm">🔧 2. صيانة عادية (موافقة ولي الأمر + كود زيارة)</strong>' +
+      '<div class="xs">👨‍👩‍👧 ولي الأمر: <strong>' + esc((c && c.guardianNm) || 'غير محدد') + '</strong> (<span class="mono">' + esc((c && (c.guardianEmail || c.guardianPh)) || '—') + '</span>)</div>' +
       '<div class="sv-grid">' + SERVICES.map(function (s) {
-        return '<button type="button" class="sv-card" onclick="closeModal();openOrderModal(\'' + s.id + '\')"><div class="sv-ic">' + s.ic + '</div><div class="b xs">' + esc(s.nm) + '</div></button>';
+        return '<button type="button" class="sv-card" onclick="closeModal();openOrderModal(\'' + s.id + '\')"><div class="sv-ic">' + s.ic + '</div><div class="b xs">' + esc(v2SvcName(s)) + '</div></button>';
       }).join('') + '</div></div></div>');
 };
 window.v2TriggerMinorDanger = function (kind, num) {
@@ -499,7 +568,7 @@ window.v2TriggerMinorDanger = function (kind, num) {
   modal('<div class="stk ctr"><strong class="lg" style="color:var(--red)">🚨 استغاثة فورية: ' + esc(kind) + '</strong>' +
     '<div class="box-red xs w100">تم تخطي انتظار موافقة ولي الأمر لسلامتك، وإرسال إشعار طارئ فوري له بموقعك:<br>📍 ' + esc(formatShortAddr(S.gps)) + '</div>' +
     '<a class="btn btn-red w100" href="tel:' + num + '">📞 اتصال فوري الآن (' + num + ')</a>' +
-    '<div class="g2 w100"><a class="btn btn-soft btn-sm" href="tel:123">🚑 الإسعاف 123</a><a class="btn btn-soft btn-sm" href="tel:122">🚓 النجدة 122</a></div>' +
+    '<div class="g2 w100"><a class="btn btn-soft btn-sm" href="tel:123">🚑 123</a><a class="btn btn-soft btn-sm" href="tel:122">🚓 122</a></div>' +
     '<button type="button" class="btn btn-ok w100" onclick="closeModal()">إغلاق</button></div>');
   render();
 };
@@ -526,8 +595,7 @@ window.v2ApproveMinorOrder = function (oid) {
   v2AddVisitNotif(o, '✅ موافقة ولي الأمر', 'تمت الموافقة وإصدار كود تأكيد الزيارة: ' + o.visitOtp);
   saveAll(); syncOrderFirebase(o); render();
   modal('<div class="stk ctr"><strong>✅ تمت الموافقة على طلب القاصر #' + esc(o.id) + '</strong>' +
-    '<div class="xs">كود تأكيد الزيارة (OTP) — يُستخدم عند وصول الفني لبدء الخدمة بأمان:</div>' +
-    '<div class="code-box w100">' + esc(o.visitOtp) + '</div>' +
+    '<div class="xs">كود تأكيد الزيارة (OTP):</div><div class="code-box w100">' + esc(o.visitOtp) + '</div>' +
     '<button type="button" class="btn btn-pri w100" onclick="closeModal()">تمام</button></div>');
 };
 window.v2RejectMinorOrder = function (oid) {
@@ -538,7 +606,7 @@ window.v2RejectMinorOrder = function (oid) {
   saveAll(); syncOrderFirebase(o); render(); toast('تم رفض وإلغاء الطلب');
 };
 
-// 7) نظام الحسابات (تسجيل جديد إلزامي + دخول + Google/FB/MS + تعديل رقم الهاتف)
+// 8) نظام الحسابات (تسجيل جديد إلزامي + دخول + Google/FB/MS + تعديل الهاتف)
 window.v2SetAuthMode = function (mode) {
   S.authMode = mode;
   _v2SocialDraft = { provider: '', email: '', name: '' };
@@ -548,15 +616,15 @@ window.v2SocialAuth = function (provider, mode) {
   var pNm = provLabel(provider), role = S.obRole || 'client';
   var hasFbAuth = !!(S.fbAuthCfg && S.fbAuthCfg.apiKey && S.fbAuthCfg.authDomain);
   var existingList = (role === 'tech' ? S.techs : S.accounts).filter(function (a) { return a.provider === provider && a.email; });
-  modal('<div class="stk"><div class="btw"><strong>🔗 الربط بحساب ' + esc(pNm) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
-    '<div class="box-pri xs">' + (hasFbAuth ? ('✅ متصل بإعدادات Firebase Auth (' + esc(S.fbAuthCfg.authDomain) + ')') : '⚡ الوضع الهجين مفعّل للعرض والتشغيل الفوري (وجاهز لربط Firebase Auth من لوحة الإدارة).') + '</div>' +
+  modal('<div class="stk"><div class="btw"><strong>🔗 ' + esc(pNm) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+    '<div class="box-pri xs">' + (hasFbAuth ? ('✅ Firebase Auth (' + esc(S.fbAuthCfg.authDomain) + ')') : '⚡ الوضع الهجين مفعّل للعرض الفوري (وجاهز لربط Firebase Auth من الإدارة).') + '</div>' +
     (mode === 'login' && existingList.length
-      ? '<div class="xs b">حساباتك المربوطة بـ ' + esc(pNm) + ':</div>' + existingList.map(function (a) {
+      ? existingList.map(function (a) {
           return '<button type="button" class="role-card" onclick="$(\'socEm\').value=\'' + jsArg(a.email) + '\';v2CompleteSocialHybrid(\'' + provider + '\',\'login\')"><div class="sv-ic">👤</div><div><div class="b sm">' + esc(a.nm) + '</div><div class="xs mut mono">' + esc(a.email) + '</div></div></button>';
         }).join('') : '') +
-    '<label class="xs">البريد الإلكتروني في ' + esc(pNm) + '<input id="socEm" class="inp mono" type="email" placeholder="name@' + (provider === 'google' ? 'gmail.com' : (provider === 'microsoft' ? 'outlook.com' : 'email.com')) + '"></label>' +
-    (mode === 'register' ? '<label class="xs">الاسم الكامل (يُملأ تلقائياً في الاستمارة)<input id="socNm" class="inp" placeholder="الاسم الكامل الرباعي"></label>' : '') +
-    '<button type="button" class="btn btn-pri w100" onclick="v2CompleteSocialHybrid(\'' + provider + '\',\'' + mode + '\')">متابعة بحساب ' + esc(pNm) + '</button></div>');
+    '<input id="socEm" class="inp mono" type="email" placeholder="name@' + (provider === 'google' ? 'gmail.com' : (provider === 'microsoft' ? 'outlook.com' : 'email.com')) + '">' +
+    (mode === 'register' ? '<input id="socNm" class="inp" placeholder="الاسم الكامل الرباعي">' : '') +
+    '<button type="button" class="btn btn-pri w100" onclick="v2CompleteSocialHybrid(\'' + provider + '\',\'' + mode + '\')">متابعة بـ ' + esc(pNm) + '</button></div>');
 };
 window.v2CompleteSocialHybrid = function (provider, mode) {
   var em = normEmail(($('socEm') && $('socEm').value) || '');
@@ -566,23 +634,23 @@ window.v2CompleteSocialHybrid = function (provider, mode) {
   if (mode === 'login') {
     var list = role === 'tech' ? S.techs : S.accounts;
     var found = list.find(function (a) { return normEmail(a.email) === em; });
-    if (!found) { toast('⛔ لا يوجد حساب مسجّل بهذا الإيميل — اختاري "تسجيل جديد" أولاً'); return; }
+    if (!found) { toast('⛔ لا يوجد حساب مسجّل بهذا الإيميل'); return; }
     if (found.provider && found.provider !== 'password' && found.provider !== provider) {
-      toast('⚠️ هذا الحساب مربوط بـ ' + provLabel(found.provider) + ' وليس ' + provLabel(provider)); return;
+      toast('⚠️ هذا الحساب مربوط بـ ' + provLabel(found.provider)); return;
     }
     closeModal();
     if (role === 'tech') { S.activeTechId = found.id; S.role = 'tech'; S.onboardDone = true; }
     else { S.customer = found; S.role = 'client'; S.onboardDone = true; S.tab = 'home'; }
-    saveAll(); render(); toast('✅ أهلاً بعودتك عبر ' + provLabel(provider) + '!'); return;
+    saveAll(); render(); toast('✅ أهلاً بعودتك!'); return;
   }
   _v2SocialDraft = { provider: provider, email: em, name: nm };
   closeModal();
   if ($('obEmail')) { $('obEmail').value = em; $('obEmail').readOnly = true; }
   if (nm && $('obNm') && !$('obNm').value.trim()) $('obNm').value = nm;
   if ($('v2SocStatus')) {
-    $('v2SocStatus').innerHTML = '<div class="box-ok xs btw"><span>✅ مربوط بـ <strong>' + esc(provLabel(provider)) + '</strong> (<span class="mono">' + esc(em) + '</span>) — كمّلي باقي بياناتك الإلزامية</span><button type="button" class="btn btn-soft btn-sm" onclick="v2ClearSocialDraft()">تغيير</button></div>';
+    $('v2SocStatus').innerHTML = '<div class="box-ok xs btw"><span>✅ ' + esc(provLabel(provider)) + ' (<span class="mono">' + esc(em) + '</span>)</span><button type="button" class="btn btn-soft btn-sm" onclick="v2ClearSocialDraft()">تغيير</button></div>';
   }
-  toast('✅ تم الربط بـ ' + provLabel(provider) + ' — أكملي باقي البيانات الإلزامية');
+  toast('✅ تم الربط — أكملي باقي البيانات الإلزامية');
 };
 window.v2ClearSocialDraft = function () {
   _v2SocialDraft = { provider: '', email: '', name: '' };
@@ -613,7 +681,7 @@ function v2ValidateAndHighlight(checks) {
         missing.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>';
     }
     if (firstEl) try { firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-    toast('⛔ يوجد ' + missing.length + ' حقول ناقصة أو غير صحيحة');
+    toast('⛔ يوجد ' + missing.length + ' حقول ناقصة');
     return false;
   }
   if (errBox) errBox.classList.add('hidden');
@@ -632,17 +700,17 @@ window.v2RegClient = function () {
   var dup = S.accounts.some(function (a) { return normEmail(a.email) === em; });
 
   var checks = [
-    { id: 'obNm', ok: isValidFullName4(nm), msg: 'الاسم الكامل الرباعي (4 أسماء على الأقل)' },
-    { id: 'obEmail', ok: isValidEmail(em) && !dup, msg: dup ? 'هذا البريد الإلكتروني مسجّل بالفعل — استخدمي تسجيل الدخول' : 'بريد إلكتروني صحيح' },
-    { id: 'obPass', ok: isSoc ? true : pw.length >= 6, msg: 'كلمة المرور (6 أحرف أو أرقام على الأقل)' },
+    { id: 'obNm', ok: isValidFullName4(nm), msg: 'الاسم الكامل الرباعي (4 أسماء)' },
+    { id: 'obEmail', ok: isValidEmail(em) && !dup, msg: dup ? 'هذا الإيميل مسجّل بالفعل' : 'بريد إلكتروني صحيح' },
+    { id: 'obPass', ok: isSoc ? true : pw.length >= 6, msg: 'كلمة المرور (6+ أحرف)' },
     { id: 'obPass2', ok: isSoc ? true : (pw && pw === pw2), msg: 'تأكيد كلمة المرور متطابق' },
-    { id: 'obPh', ok: ph.length >= 10, msg: 'رقم هاتف صحيح (11 رقم)' },
+    { id: 'obPh', ok: ph.length >= 10, msg: 'رقم هاتف صحيح' },
     { id: 'obDob', ok: !!dob && age >= 6 && age <= 105, msg: 'تاريخ الميلاد الصحيح' },
-    { id: 'obSt', ok: !!stVal, msg: 'اسم الشارع ضمن بيانات العنوان' }
+    { id: 'obSt', ok: !!stVal, msg: 'اسم الشارع ضمن العنوان' }
   ];
   if (minor) {
-    checks.push({ id: 'obGuardNm', ok: gNm.split(/\s+/).length >= 2, msg: 'اسم ولي الأمر المسؤول (مطلوب لأقل من 18 سنة)' });
-    checks.push({ id: 'obGuardPh', ok: gPh.length >= 10 || isValidEmail(gEm), msg: 'رقم هاتف أو إيميل ولي الأمر المسؤول' });
+    checks.push({ id: 'obGuardNm', ok: gNm.split(/\s+/).length >= 2, msg: 'اسم ولي الأمر المسؤول' });
+    checks.push({ id: 'obGuardPh', ok: gPh.length >= 10 || isValidEmail(gEm), msg: 'رقم هاتف أو إيميل ولي الأمر' });
   }
   if (!v2ValidateAndHighlight(checks)) return;
 
@@ -670,7 +738,7 @@ window.v2RegClient = function () {
   _v2SocialDraft = { provider: '', email: '', name: '' };
   S.role = 'client'; S.onboardDone = true; S.tab = 'home';
   saveAll(); render();
-  toast(minor ? '🛡️ تم فتح حسابك بوضع «طلب آمن للقاصر»!' : ('✅ أهلاً يا ' + nm.split(' ')[0]));
+  toast(minor ? '🛡️ تم فتح حسابك بوضع «طلب آمن للقاصر»!' : ('✅ ' + tv2('welcome') + ' ' + nm.split(' ')[0]));
 };
 window.v2LoginClient = function () {
   var em = normEmail(($('lgEmail') && $('lgEmail').value) || ''), pw = (($('lgPass') && $('lgPass').value) || '');
@@ -678,11 +746,11 @@ window.v2LoginClient = function () {
   var acc = S.accounts.find(function (a) { return normEmail(a.email) === em; });
   if (!acc) { toast('⛔ لا يوجد حساب عميل مسجّل بهذا الإيميل'); return; }
   if (!acc.passHash && acc.provider && acc.provider !== 'password') {
-    toast('🔗 هذا الحساب مسجّل بـ ' + provLabel(acc.provider) + ' — اضغطي زر ' + provLabel(acc.provider) + ' بالأسفل'); return;
+    toast('🔗 هذا الحساب مسجّل بـ ' + provLabel(acc.provider)); return;
   }
   if (hashStr(pw) !== acc.passHash) { toast('⛔ كلمة المرور غير صحيحة'); return; }
   S.customer = acc; S.role = 'client'; S.onboardDone = true; S.tab = 'home';
-  saveAll(); render(); toast('✅ أهلاً بعودتك يا ' + acc.nm.split(' ')[0]);
+  saveAll(); render(); toast('✅ أهلاً بعودتك!');
 };
 window.v2RegTech = function () {
   var nm = (($('obNm') && $('obNm').value) || '').trim();
@@ -693,15 +761,15 @@ window.v2RegTech = function () {
   var isSoc = !!_v2SocialDraft.provider;
   var dup = S.techs.some(function (t) { return normEmail(t.email) === em; });
   var checks = [
-    { id: 'obNm', ok: isValidFullName4(nm), msg: 'الاسم الكامل الرباعي للفني' },
-    { id: 'obEmail', ok: isValidEmail(em) && !dup, msg: dup ? 'هذا الإيميل مسجّل كفني بالفعل — استخدمي تسجيل الدخول' : 'بريد إلكتروني صحيح' },
-    { id: 'obPass', ok: isSoc ? true : pw.length >= 6, msg: 'كلمة المرور (6 أحرف على الأقل)' },
-    { id: 'obPass2', ok: isSoc ? true : (pw && pw === pw2), msg: 'تأكيد كلمة المرور متطابق' },
+    { id: 'obNm', ok: isValidFullName4(nm), msg: 'الاسم الرباعي للفني' },
+    { id: 'obEmail', ok: isValidEmail(em) && !dup, msg: dup ? 'الإيميل مسجّل مسبقاً' : 'إيميل صحيح' },
+    { id: 'obPass', ok: isSoc ? true : pw.length >= 6, msg: 'كلمة المرور (6+)' },
+    { id: 'obPass2', ok: isSoc ? true : (pw && pw === pw2), msg: 'تأكيد كلمة المرور' },
     { id: 'obPh', ok: ph.length >= 10, msg: 'رقم هاتف صحيح' },
-    { id: 'obNid', ok: nid.ok && nid.age >= 18, msg: nid.ok ? 'يشترط عمر الفني 18+ سنة' : (nid.msg || 'الرقم القومي المصري (14 رقم)') },
-    { id: 'obFee', ok: fee >= 20, msg: 'رسوم المعاينة (20 ج.م فأكثر)' },
-    { id: 'obSt', ok: !!stVal, msg: 'اسم الشارع ضمن العنوان' },
-    { id: '', ok: !!(_obDocBuf.front && _obDocBuf.back && _obDocBuf.selfie), msg: 'صور التوثيق الثلاثة (وجه البطاقة + ظهر البطاقة + سيلفي الوجه)' }
+    { id: 'obNid', ok: nid.ok && nid.age >= 18, msg: nid.ok ? 'العمر 18+ سنة' : (nid.msg || 'الرقم القومي 14 رقم') },
+    { id: 'obFee', ok: fee >= 20, msg: 'رسوم المعاينة' },
+    { id: 'obSt', ok: !!stVal, msg: 'اسم الشارع' },
+    { id: '', ok: !!(_obDocBuf.front && _obDocBuf.back && _obDocBuf.selfie), msg: 'صور التوثيق الثلاثة' }
   ];
   if (!v2ValidateAndHighlight(checks)) return;
 
@@ -718,32 +786,31 @@ window.v2RegTech = function () {
   _v2SocialDraft = { provider: '', email: '', name: '' };
   S.techs.unshift(t); S.activeTechId = t.id; S.role = 'tech'; S.onboardDone = true;
   saveAll(); syncAllFirebase(); render();
-  toast('⏳ تم إرسال طلبك — لن يُفتح الحساب إلا بعد موافقة الإدارة');
+  toast('⏳ تم إرسال طلبك — بانتظار موافقة الإدارة');
 };
 window.v2LoginTech = function () {
   var em = normEmail(($('lgEmail') && $('lgEmail').value) || ''), pw = (($('lgPass') && $('lgPass').value) || '');
   if (!isValidEmail(em)) { toast('أدخلي بريد إلكتروني صحيح'); return; }
   var t = S.techs.find(function (x) { return normEmail(x.email) === em; });
-  if (!t) { toast('⛔ لا يوجد حساب فني مسجّل بهذا الإيميل'); return; }
+  if (!t) { toast('⛔ لا يوجد حساب فني بهذا الإيميل'); return; }
   if (!t.passHash && t.provider && t.provider !== 'password') {
-    toast('🔗 هذا الحساب مسجّل بـ ' + provLabel(t.provider) + ' — اضغطي زر ' + provLabel(t.provider) + ' بالأسفل'); return;
+    toast('🔗 هذا الحساب مسجّل بـ ' + provLabel(t.provider)); return;
   }
   if (hashStr(pw) !== t.passHash) { toast('⛔ كلمة المرور غير صحيحة'); return; }
   S.activeTechId = t.id; S.role = 'tech'; S.onboardDone = true;
-  saveAll(); render(); toast('✅ أهلاً بعودتك يا ' + t.nm.split(' ')[0]);
+  saveAll(); render(); toast('✅ أهلاً بعودتك!');
 };
 window.v2OpenChangePhone = function (role) {
   var obj = role === 'tech' ? S.techs.find(function (x) { return x.id === S.activeTechId; }) : S.customer;
   if (!obj) return;
-  modal('<div class="stk"><div class="btw"><strong>📱 تحديث رقم الهاتف</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
-    '<div class="box-pri xs">حسابك مربوط بالإيميل (<span class="mono">' + esc(obj.email || '—') + '</span>) — تقدري تغيّري رقم موبايلك وترجعي لحسابك بدون فقدان أي بيانات.</div>' +
-    '<label class="xs">رقم الهاتف الحالي<input class="inp mono" value="' + esc(obj.ph || '') + '" readonly></label>' +
-    '<label class="xs">رقم الهاتف الجديد *<input id="v2NewPh" class="inp mono" inputmode="tel" placeholder="01xxxxxxxxx"></label>' +
-    '<button type="button" class="btn btn-ok w100" onclick="v2SaveChangePhone(\'' + role + '\')">✅ حفظ الرقم الجديد</button></div>');
+  modal('<div class="stk"><div class="btw"><strong>' + esc(tv2('changePhone')) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+    '<div class="box-pri xs">الإيميل: <span class="mono">' + esc(obj.email || '—') + '</span></div>' +
+    '<input id="v2NewPh" class="inp mono" inputmode="tel" value="' + esc(obj.ph || '') + '" placeholder="01xxxxxxxxx">' +
+    '<button type="button" class="btn btn-ok w100" onclick="v2SaveChangePhone(\'' + role + '\')">✅ حفظ</button></div>');
 };
 window.v2SaveChangePhone = function (role) {
   var np = normPhoneKey(($('v2NewPh') && $('v2NewPh').value) || '');
-  if (np.length < 10) { toast('أدخلي رقم هاتف صحيح (11 رقم)'); return; }
+  if (np.length < 10) { toast('أدخلي رقم هاتف صحيح'); return; }
   if (role === 'tech') {
     var t = S.techs.find(function (x) { return x.id === S.activeTechId; });
     if (t) t.ph = np;
@@ -753,10 +820,10 @@ window.v2SaveChangePhone = function (role) {
     if (a) a.ph = np;
   }
   saveAll(); syncAllFirebase(); closeModal(); render();
-  toast('✅ تم تحديث رقم هاتفك إلى ' + np);
+  toast('✅ تم تحديث رقم الهاتف');
 };
 
-// 8) نظام دعم القرار المكاني GIS (OpenStreetMap مجاني بدون API Key + توضيح المحاكاة)
+// 9) نظام دعم القرار المكاني GIS (OpenStreetMap مجاني)
 var GIS_ZONES = [
   { nm: 'سموحة', lat: 31.2156, lng: 29.9553, summer: { ac: 92, elec: 78, plumb: 55, lock: 45, road: 68 }, winter: { ac: 22, elec: 74, plumb: 88, lock: 40, road: 79 }, baseEta: 11, baseAcc: 93, baseFvr: 89 },
   { nm: 'سيدي جابر', lat: 31.2195, lng: 29.9415, summer: { ac: 86, elec: 75, plumb: 62, lock: 52, road: 74 }, winter: { ac: 20, elec: 71, plumb: 84, lock: 48, road: 82 }, baseEta: 12, baseAcc: 91, baseFvr: 87 },
@@ -811,7 +878,7 @@ function computeGisAnalytics() {
   var sectors = [
     { nm: 'محور شرق (ميامي/سيدي بشر/المنتزه)', filter: function (z) { return z.lng >= 29.972 && z.lat >= 31.245; } },
     { nm: 'محور وسط (سموحة/سيدي جابر/أبيس)', filter: function (z) { return z.lng >= 29.93 && z.lat < 31.248; } },
-    { nm: 'محور غرب ووسط البلد (محرم بك/الرمل)', filter: function (z) { return z.lng < 29.93 && z.lng >= 29.87; } },
+    { nm: 'محور وسط البلد (محرم بك/الرمل)', filter: function (z) { return z.lng < 29.93 && z.lng >= 29.87; } },
     { nm: 'محور غرب الإسكندرية (العجمي)', filter: function (z) { return z.lng < 29.87; } }
   ];
   var hubs = [];
@@ -834,30 +901,27 @@ function renderGisPanelHtml(mapId) {
     return cfg.layer === 'demand' ? (b.demand - a.demand) : (a.relScore - b.relScore);
   });
   return '<div class="card stk">' +
-    '<div class="btw"><strong class="sm">🛰️ نظام دعم القرار المكاني (GIS — الإسكندرية)</strong><span class="pill pri">' + (data.season === 'summer' ? '☀️ نموذج الصيف' : '🌧️ نموذج الشتاء') + '</span></div>' +
-    '<div class="box-warn xs">ℹ️ <strong>توضيح أكاديمي:</strong> الأرقام التالية نموذج محاكاة تجريبي للعرض، وتتحدّث تلقائياً مع تسجيل الطلبات الفعلية داخل التطبيق.</div>' +
+    '<div class="btw"><strong class="sm">' + esc(tv2('gisTitle')) + '</strong><span class="pill pri">' + (data.season === 'summer' ? '☀️ Summer / صيف' : '🌧️ Winter / شتاء') + '</span></div>' +
+    '<div class="box-warn xs">ℹ️ <strong>نموذج محاكاة تجريبي (Simulation):</strong> الأرقام مبدئية للعرض الأكاديمي وتتحدّث تلقائياً مع الطلبات الحقيقية.</div>' +
     '<div class="g2">' +
-      '<button type="button" class="btn ' + (cfg.layer === 'demand' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="v2SetGisLayer(\'demand\')">🔥 التنبؤ وتمركز الفنيين</button>' +
-      '<button type="button" class="btn ' + (cfg.layer === 'reliability' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="v2SetGisLayer(\'reliability\')">📈 مؤشر موثوقية المناطق</button>' +
+      '<button type="button" class="btn ' + (cfg.layer === 'demand' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="v2SetGisLayer(\'demand\')">' + esc(tv2('gisDemand')) + '</button>' +
+      '<button type="button" class="btn ' + (cfg.layer === 'reliability' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="v2SetGisLayer(\'reliability\')">' + esc(tv2('gisRel')) + '</button>' +
     '</div>' +
     '<div class="g2">' +
-      '<select class="inp" onchange="v2SetGisSeason(this.value)"><option value="auto" ' + (cfg.season === 'auto' ? 'selected' : '') + '>الموسم الحالي (تلقائي)</option><option value="summer" ' + (cfg.season === 'summer' ? 'selected' : '') + '>☀️ توقعات الصيف (تكييف/كهرباء)</option><option value="winter" ' + (cfg.season === 'winter' ? 'selected' : '') + '>🌧️ توقعات الشتاء (سباكة/طرق)</option></select>' +
-      '<select class="inp" onchange="v2SetGisSvc(this.value)"><option value="all" ' + (cfg.svc === 'all' ? 'selected' : '') + '>كل الخدمات</option>' + SERVICES.map(function (s) { return '<option value="' + s.id + '" ' + (cfg.svc === s.id ? 'selected' : '') + '>' + s.ic + ' ' + esc(s.nm) + '</option>'; }).join('') + '</select>' +
+      '<select class="inp" onchange="v2SetGisSeason(this.value)"><option value="auto" ' + (cfg.season === 'auto' ? 'selected' : '') + '>Auto / تلقائي</option><option value="summer" ' + (cfg.season === 'summer' ? 'selected' : '') + '>☀️ Summer / صيف</option><option value="winter" ' + (cfg.season === 'winter' ? 'selected' : '') + '>🌧️ Winter / شتاء</option></select>' +
+      '<select class="inp" onchange="v2SetGisSvc(this.value)"><option value="all" ' + (cfg.svc === 'all' ? 'selected' : '') + '>All / الكل</option>' + SERVICES.map(function (s) { return '<option value="' + s.id + '" ' + (cfg.svc === s.id ? 'selected' : '') + '>' + s.ic + ' ' + esc(v2SvcName(s)) + '</option>'; }).join('') + '</select>' +
     '</div>' +
     '<div id="' + mapId + '" class="map-wrap tall"></div>' +
-    '<div class="box-pri xs">' + (cfg.layer === 'demand'
-      ? '🔥 الدوائر توضح كثافة الطلب المتوقعة، وعلامات <strong>⭐ السماوية</strong> توضح نقاط التمركز المقترحة للفنيين لتقليل زمن الوصول.'
-      : '📈 الألوان توضح <strong>مؤشر الموثوقية</strong> لكل حي (🟢 85%+ ممتاز • 🟡 75-84% جيد • 🔴 يحتاج دعم). اضغطي أي دائرة للتفاصيل.') + '</div>' +
     (cfg.layer === 'demand'
-      ? '<div class="stk"><strong class="xs">📍 نقاط التمركز المقترحة للفنيين (Spatial Clustering):</strong>' + data.hubs.map(function (hb) {
-          return '<div class="btw xs" style="border-bottom:1px solid var(--bd);padding:4px 0"><span>⭐ ' + esc(hb.nm) + '</span><span class="pill pri">' + hb.recTechs + ' فني مقترح</span></div>';
+      ? '<div class="stk"><strong class="xs">⭐ Spatial Clustering — نقاط تمركز الفنيين المقترحة:</strong>' + data.hubs.map(function (hb) {
+          return '<div class="btw xs" style="border-bottom:1px solid var(--bd);padding:4px 0"><span>⭐ ' + esc(hb.nm) + '</span><span class="pill pri">' + hb.recTechs + ' فني</span></div>';
         }).join('') + '</div>' : '') +
-    '<div style="overflow-x:auto"><table class="gis-tbl"><thead><tr><th>المنطقة</th><th>' + (cfg.layer === 'demand' ? 'الطلب المتوقع' : 'الموثوقية') + '</th><th>الوصول</th><th>القبول</th><th>أول زيارة</th></tr></thead><tbody>' +
+    '<div style="overflow-x:auto"><table class="gis-tbl"><thead><tr><th>المنطقة</th><th>' + (cfg.layer === 'demand' ? 'الطلب' : 'الموثوقية') + '</th><th>ETA</th><th>القبول</th><th>أول زيارة</th></tr></thead><tbody>' +
     topZones.slice(0, 8).map(function (z) {
       var sv = SERVICES.find(function (x) { return x.id === z.domSvc; }) || { ic: '🔧' };
       return '<tr><td><strong>' + esc(z.nm) + '</strong> ' + sv.ic + '</td>' +
         '<td><span class="pill ' + (cfg.layer === 'demand' ? (z.demand >= 82 ? 'red' : (z.demand >= 65 ? 'warn' : 'ok')) : (z.relScore >= 85 ? 'ok' : (z.relScore >= 75 ? 'warn' : 'red'))) + '">' + (cfg.layer === 'demand' ? (z.demand + '%') : (z.relScore + '/100')) + '</span></td>' +
-        '<td class="mono">' + z.avgEta + ' د</td><td class="mono">' + z.accRate + '%</td><td class="mono">' + z.fvrRate + '%</td></tr>';
+        '<td class="mono">' + z.avgEta + 'm</td><td class="mono">' + z.accRate + '%</td><td class="mono">' + z.fvrRate + '%</td></tr>';
     }).join('') + '</tbody></table></div></div>';
 }
 
@@ -879,11 +943,10 @@ function mountGisMap(mapId) {
     L.circle([z.lat, z.lng], { color: col, fillColor: col, fillOpacity: 0.36, weight: 2, radius: rad })
       .addTo(m)
       .bindPopup('<div style="direction:rtl;font-family:sans-serif;font-size:12px"><strong>' + esc(z.nm) + '</strong><br>' +
-        '🔥 الطلب المتوقع (محاكاة): <strong>' + z.demand + '%</strong> (' + esc(sv.nm) + ')<br>' +
+        '🔥 الطلب (محاكاة): <strong>' + z.demand + '%</strong> (' + esc(v2SvcName(sv)) + ')<br>' +
         '⏱️ متوسط الوصول: <strong>' + z.avgEta + ' دقيقة</strong><br>' +
-        '✅ نسبة القبول: <strong>' + z.accRate + '%</strong><br>' +
-        '🛠️ الحل من أول زيارة: <strong>' + z.fvrRate + '%</strong><br>' +
-        '📊 مؤشر الموثوقية: <strong>' + z.relScore + '/100</strong></div>');
+        '✅ القبول: <strong>' + z.accRate + '%</strong> • أول زيارة: <strong>' + z.fvrRate + '%</strong><br>' +
+        '📊 الموثوقية: <strong>' + z.relScore + '/100</strong></div>');
   });
 
   if (cfg.layer === 'demand') {
@@ -894,7 +957,7 @@ function mountGisMap(mapId) {
         iconSize: [68, 24], iconAnchor: [34, 12]
       });
       L.marker([hb.lat, hb.lng], { icon: ic }).addTo(m)
-        .bindPopup('<div style="direction:rtl;font-size:12px"><strong>نقطة تمركز مقترحة (GIS Hub)</strong><br>' + esc(hb.nm) + '<br>العدد المقترح: <strong>' + hb.recTechs + ' فني</strong></div>');
+        .bindPopup('<div style="direction:rtl;font-size:12px"><strong>نقطة تمركز (GIS Hub)</strong><br>' + esc(hb.nm) + '<br>المقترح: <strong>' + hb.recTechs + ' فني</strong></div>');
     });
   }
 }
@@ -902,7 +965,35 @@ window.v2SetGisLayer = function (l) { S.gisCfg.layer = l; saveAll(); render(); }
 window.v2SetGisSeason = function (s) { S.gisCfg.season = s; saveAll(); render(); };
 window.v2SetGisSvc = function (v) { S.gisCfg.svc = v; saveAll(); render(); };
 
-// 9) شاشة البداية الكاملة
+// 10) بيانات العرض التجريبية (بضغطة واحدة من لوحة الإدارة + زر حذف)
+window.v2LoadDemoData = function () {
+  var demoTechs = [
+    { id: 'demo_t1', isDemo: true, nm: 'أحمد محمود حسن علي', email: 'ahmed.plumb@nagda.demo', passHash: hashStr('123456'), provider: 'password', ph: '01012345001', nid: '29504120201123', nidGov: 'الإسكندرية', svc: 'plumb', fee: 120, area: 'سموحة', lat: 31.2165, lng: 29.9532, available: true, verified: 'approved', autoSuspended: false, techCode: 'NGD-T-1001', docs: {}, t: tm() },
+    { id: 'demo_t2', isDemo: true, nm: 'كريم سعيد إبراهيم محمد', email: 'karim.elec@nagda.demo', passHash: hashStr('123456'), provider: 'password', ph: '01012345002', nid: '29308190202234', nidGov: 'الإسكندرية', svc: 'elec', fee: 140, area: 'سيدي جابر', lat: 31.2210, lng: 29.9428, available: true, verified: 'approved', autoSuspended: false, techCode: 'NGD-T-1002', docs: {}, t: tm() },
+    { id: 'demo_t3', isDemo: true, nm: 'مصطفى طارق جمال الدين', email: 'mostafa.ac@nagda.demo', passHash: hashStr('123456'), provider: 'password', ph: '01012345003', nid: '29106150203345', nidGov: 'الإسكندرية', svc: 'ac', fee: 160, area: 'ميامي', lat: 31.2652, lng: 29.9905, available: true, verified: 'approved', autoSuspended: false, techCode: 'NGD-T-1003', docs: {}, t: tm() },
+    { id: 'demo_t4', isDemo: true, nm: 'يوسف عادل عبد الله سالم', email: 'youssef.lock@nagda.demo', passHash: hashStr('123456'), provider: 'password', ph: '01012345004', nid: '29611200204456', nidGov: 'الإسكندرية', svc: 'lock', fee: 110, area: 'سان ستيفانو', lat: 31.2450, lng: 29.9672, available: true, verified: 'approved', autoSuspended: false, techCode: 'NGD-T-1004', docs: {}, t: tm() },
+    { id: 'demo_t5', isDemo: true, nm: 'عمرو خالد فتحي منصور', email: 'amr.road@nagda.demo', passHash: hashStr('123456'), provider: 'password', ph: '01012345005', nid: '29002100205567', nidGov: 'الإسكندرية', svc: 'road', fee: 200, area: 'جامعة الإسكندرية الأهلية (أبيس)', lat: 31.2148, lng: 29.9762, available: true, verified: 'approved', autoSuspended: false, techCode: 'NGD-T-1005', docs: {}, t: tm() }
+  ];
+  var added = 0;
+  demoTechs.forEach(function (dt) {
+    if (!S.techs.some(function (x) { return x.id === dt.id; })) {
+      S.techs.push(dt);
+      S.reviews.unshift({ id: 'demo_rv_' + dt.id, isDemo: true, techId: dt.id, clNm: 'عميل نجدة', stars: 5, punc: 5, qual: 5, price: 4, mann: 5, tx: 'وصول سريع واحترافية عالية', helpful: 3, reply: '', t: tm() });
+      added++;
+    }
+  });
+  saveAll(); render();
+  toast(added ? ('✅ تم إضافة ' + added + ' فنيين معتمدين للعرض الجامعي') : 'ℹ️ بيانات العرض مضافة بالفعل');
+};
+
+window.v2ClearDemoData = function () {
+  S.techs = S.techs.filter(function (t) { return !t.isDemo; });
+  S.reviews = S.reviews.filter(function (r) { return !r.isDemo; });
+  saveAll(); render();
+  toast('🗑️ تم مسح البيانات التجريبية فقط');
+};
+
+// 11) شاشة البداية الكاملة
 function renderSocialButtonsHtml(mode) {
   return '<div class="social-grid">' +
     '<button type="button" class="btn-soc g" onclick="v2SocialAuth(\'google\',\'' + mode + '\')">🔴 Google</button>' +
@@ -913,14 +1004,14 @@ function renderSocialButtonsHtml(mode) {
 window.renderOnboarding = function () {
   var r = S.obRole || 'client', mode = S.authMode || 'register';
   var h = '<div class="stk" style="padding:14px 12px 30px;width:100%">' +
-    '<div class="hero ctr stk">' + logoSvg(96, true) + '<div class="xl b">نجدة — NAGDA V2</div><div class="xs" style="color:#9fb0c7">طوارئ الإسكندرية 24/7 • GIS + ETA + Gemini AI</div></div>' +
+    '<div class="hero ctr stk">' + logoSvg(96, true) + '<div class="xl b">نجدة — NAGDA</div><div class="xs" style="color:#9fb0c7">' + esc(tv2('tagline')) + '</div></div>' +
     '<div class="card row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' +
       Object.keys(V2_LANGS).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + V2_LANGS[k].nm + '</option>'; }).join('') +
     '</select><button type="button" class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div>' +
     '<div class="stk">' +
-      '<button type="button" class="role-card ' + (r === 'client' ? 'on' : '') + '" onclick="S.obRole=\'client\';render()"><div class="sv-ic">👤</div><div><div class="b">عميل / ولي أمر / قاصر محمي</div><div class="xs mut">حساب بالإيميل + حماية القُصّر + مساعد صوتي + Gemini AI</div></div></button>' +
-      '<button type="button" class="role-card ' + (r === 'tech' ? 'on' : '') + '" onclick="S.obRole=\'tech\';render()"><div class="sv-ic">👷</div><div><div class="b">فني معتمد</div><div class="xs mut">توثيق البطاقة + هوية رقمية QR + موافقة الإدارة</div></div></button>' +
-      '<button type="button" class="role-card ' + (r === 'admin' ? 'on' : '') + '" onclick="S.obRole=\'admin\';render()"><div class="sv-ic">🔐</div><div><div class="b">خدمة العملاء والإدارة (خاص)</div><div class="xs mut">لوحة العمليات + خرائط التنبؤ GIS مقفولة بـ PIN</div></div></button>' +
+      '<button type="button" class="role-card ' + (r === 'client' ? 'on' : '') + '" onclick="S.obRole=\'client\';render()"><div class="sv-ic">👤</div><div><div class="b">عميل / ولي أمر / قاصر محمي</div><div class="xs mut">Email + Minor Safety + Voice + Gemini AI</div></div></button>' +
+      '<button type="button" class="role-card ' + (r === 'tech' ? 'on' : '') + '" onclick="S.obRole=\'tech\';render()"><div class="sv-ic">👷</div><div><div class="b">فني معتمد</div><div class="xs mut">ID Verification + Digital QR + Admin Approval</div></div></button>' +
+      '<button type="button" class="role-card ' + (r === 'admin' ? 'on' : '') + '" onclick="S.obRole=\'admin\';render()"><div class="sv-ic">🔐</div><div><div class="b">خدمة العملاء والإدارة (خاص)</div><div class="xs mut">PIN Ops Console + GIS SDSS</div></div></button>' +
     '</div>';
 
   if (r === 'admin') {
@@ -929,40 +1020,37 @@ window.renderOnboarding = function () {
       : '<div class="card stk"><strong class="sm">دخول لوحة الإدارة</strong><input id="adPin" class="inp mono ctr" type="password" inputmode="numeric" placeholder="أدخلي الـ PIN" onkeydown="if(event.key===\'Enter\')loginAdmin()"><button type="button" class="btn btn-pri" onclick="loginAdmin()">دخول</button></div>';
   } else {
     h += '<div class="auth-tabs">' +
-      '<button type="button" class="auth-tab ' + (mode === 'register' ? 'on' : '') + '" onclick="v2SetAuthMode(\'register\')">🆕 تسجيل جديد (أول مرة)</button>' +
-      '<button type="button" class="auth-tab ' + (mode === 'login' ? 'on' : '') + '" onclick="v2SetAuthMode(\'login\')">🔑 لديّ حساب (دخول)</button>' +
+      '<button type="button" class="auth-tab ' + (mode === 'register' ? 'on' : '') + '" onclick="v2SetAuthMode(\'register\')">' + esc(tv2('regTab')) + '</button>' +
+      '<button type="button" class="auth-tab ' + (mode === 'login' ? 'on' : '') + '" onclick="v2SetAuthMode(\'login\')">' + esc(tv2('loginTab')) + '</button>' +
     '</div>';
     if (mode === 'login') {
       h += '<div class="card stk"><strong class="sm">' + (r === 'tech' ? '👷 تسجيل دخول الفني' : '👤 تسجيل دخول العميل') + '</strong>' +
-        '<div class="xs mut">ادخلي بالإيميل والباسورد أو الحساب المربوط — حتى لو غيّرتي رقم موبايلك تقدرِ ترجعي لحسابك وتعدّلي الرقم بالداخل.</div>' +
-        '<input id="lgEmail" class="inp mono" type="email" placeholder="البريد الإلكتروني *">' +
-        '<input id="lgPass" class="inp" type="password" placeholder="كلمة المرور *" onkeydown="if(event.key===\'Enter\')' + (r === 'tech' ? 'v2LoginTech()' : 'v2LoginClient()') + '">' +
-        '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'v2LoginTech()' : 'v2LoginClient()') + '">🔓 دخول للحساب</button>' +
-        '<div class="sep"></div><div class="xs ctr mut">أو الدخول السريع بالحساب المربوط:</div>' +
-        renderSocialButtonsHtml('login') +
-        (r === 'client' ? '<button type="button" class="btn btn-soft btn-sm w100" onclick="openRestoreModal()">🔄 استعادة حساب بكود NGDA1</button>' : '') +
+        '<input id="lgEmail" class="inp mono" type="email" placeholder="البريد الإلكتروني / Email *">' +
+        '<input id="lgPass" class="inp" type="password" placeholder="كلمة المرور / Password *" onkeydown="if(event.key===\'Enter\')' + (r === 'tech' ? 'v2LoginTech()' : 'v2LoginClient()') + '">' +
+        '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'v2LoginTech()' : 'v2LoginClient()') + '">' + esc(tv2('loginTab')) + '</button>' +
+        '<div class="sep"></div>' + renderSocialButtonsHtml('login') +
+        (r === 'client' ? '<button type="button" class="btn btn-soft btn-sm w100" onclick="openRestoreModal()">🔄 NGDA1 Restore</button>' : '') +
       '</div>';
     } else {
       h += '<div class="card stk"><strong class="sm">' + (r === 'tech' ? '👷 تسجيل فني جديد (جميع البيانات إلزامية)' : '👤 تسجيل عميل جديد (جميع البيانات إلزامية)') + '</strong>' +
-        '<div class="xs mut">الربط السريع بالإيميل (اختياري للسرعة مع إلزام باقي البيانات):</div>' +
         renderSocialButtonsHtml('register') +
         '<div id="v2SocStatus"></div><div id="obErrBox" class="box-red xs hidden"></div>' +
-        '<input id="obNm" class="inp" placeholder="الاسم الكامل الرباعي *">' +
-        '<input id="obEmail" class="inp mono" type="email" placeholder="البريد الإلكتروني *">' +
-        '<div class="g2"><input id="obPass" class="inp" type="password" placeholder="كلمة المرور (6+ أحرف) *"><input id="obPass2" class="inp" type="password" placeholder="تأكيد كلمة المرور *"></div>' +
-        '<div class="g2"><input id="obPh" class="inp mono" inputmode="tel" placeholder="رقم الهاتف (11 رقم) *"><input id="obDob" class="inp" type="date" onchange="v2OnDobChange()"></div>' +
+        '<input id="obNm" class="inp" placeholder="الاسم الكامل الرباعي / Full Name *">' +
+        '<input id="obEmail" class="inp mono" type="email" placeholder="البريد الإلكتروني / Email *">' +
+        '<div class="g2"><input id="obPass" class="inp" type="password" placeholder="كلمة المرور (6+) *"><input id="obPass2" class="inp" type="password" placeholder="تأكيد كلمة المرور *"></div>' +
+        '<div class="g2"><input id="obPh" class="inp mono" inputmode="tel" placeholder="رقم الهاتف *"><input id="obDob" class="inp" type="date" onchange="v2OnDobChange()"></div>' +
         (r === 'client'
-          ? '<div id="obMinorBox" class="minor-bar stk hidden"><strong class="xs">🛡️ نظام حماية القُصّر (&lt; 18 سنة) مفعّل تلقائياً</strong><div class="xs">يلزم إضافة بيانات ولي أمر أو شخص بالغ مسؤول لمتابعة والموافقة على طلباتك:</div>' +
+          ? '<div id="obMinorBox" class="minor-bar stk hidden"><strong class="xs">🛡️ نظام حماية القُصّر (&lt; 18 سنة)</strong>' +
             '<input id="obGuardNm" class="inp" placeholder="اسم ولي الأمر المسؤول *">' +
-            '<div class="g2"><input id="obGuardPh" class="inp mono" inputmode="tel" placeholder="رقم هاتف ولي الأمر *"><input id="obGuardEm" class="inp mono" type="email" placeholder="إيميل ولي الأمر (للربط)"></div></div>'
-          : '<div class="g2"><select id="obSvc" class="inp">' + SERVICES.map(function (s) { return '<option value="' + s.id + '">' + s.ic + ' ' + esc(s.nm) + '</option>'; }).join('') + '</select><input id="obFee" class="inp" type="number" value="120" placeholder="رسوم المعاينة *"></div>' +
+            '<div class="g2"><input id="obGuardPh" class="inp mono" inputmode="tel" placeholder="هاتف ولي الأمر *"><input id="obGuardEm" class="inp mono" type="email" placeholder="إيميل ولي الأمر"></div></div>'
+          : '<div class="g2"><select id="obSvc" class="inp">' + SERVICES.map(function (s) { return '<option value="' + s.id + '">' + s.ic + ' ' + esc(v2SvcName(s)) + '</option>'; }).join('') + '</select><input id="obFee" class="inp" type="number" value="120" placeholder="رسوم المعاينة *"></div>' +
             '<input id="obNid" class="inp mono" maxlength="14" inputmode="numeric" placeholder="الرقم القومي المصري (14 رقم) *">' +
-            '<div class="box-pri stk xs"><strong>📸 مستندات التوثيق الإلزامية (لا يُفتح الحساب بدونها):</strong><div class="g3">' +
+            '<div class="box-pri stk xs"><strong>📸 مستندات التوثيق الإلزامية:</strong><div class="g3">' +
               '<div class="stk" style="gap:4px"><button type="button" class="btn btn-soft btn-sm" onclick="pickTechPhoto(\'front\')">🪪 وجه <span id="docSt_front"></span></button><div id="docPv_front" class="doc-thumb-box"></div></div>' +
               '<div class="stk" style="gap:4px"><button type="button" class="btn btn-soft btn-sm" onclick="pickTechPhoto(\'back\')">🪪 ظهر <span id="docSt_back"></span></button><div id="docPv_back" class="doc-thumb-box"></div></div>' +
               '<div class="stk" style="gap:4px"><button type="button" class="btn btn-cyan btn-sm" onclick="pickTechPhoto(\'selfie\')">🤳 سيلفي <span id="docSt_selfie"></span></button><div id="docPv_selfie" class="doc-thumb-box"></div></div>' +
             '</div></div>') +
-        '<button type="button" class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;$(\'obArea\').value=g.area;if(_maps.obMap)_maps.obMap.setPin(g.lat,g.lng,true);updateObPreview();},function(geo){if(geo.street&&$(\'obSt\'))$(\'obSt\').value=geo.street;if(geo.bldgNo&&$(\'obNo\'))$(\'obNo\').value=geo.bldgNo;updateObPreview();})">⚡ تحديد موقعي بالـ GPS الآن</button>' +
+        '<button type="button" class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;$(\'obArea\').value=g.area;if(_maps.obMap)_maps.obMap.setPin(g.lat,g.lng,true);updateObPreview();},function(geo){if(geo.street&&$(\'obSt\'))$(\'obSt\').value=geo.street;if(geo.bldgNo&&$(\'obNo\'))$(\'obNo\').value=geo.bldgNo;updateObPreview();})">' + esc(tv2('gpsNow')) + '</button>' +
         '<div id="obMap" class="map-wrap" style="height:185px"></div>' +
         '<div class="g2"><label class="xs">نوع الموقع<select id="obType" class="inp" onchange="onObBldgTypeChange()">' + BLDG_TYPES.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '</select></label>' +
         '<label class="xs">اسم المنطقة<select id="obArea" class="inp" onchange="var a=ALEX_AREAS.find(function(x){return x.nm===this.value;}.bind(this));if(a){S.gps.lat=a.lat;S.gps.lng=a.lng;if(_maps.obMap)_maps.obMap.setPin(a.lat,a.lng,true);}updateObPreview()">' + ALEX_AREAS.map(function (a) { return '<option value="' + esc(a.nm) + '" ' + (S.gps.area === a.nm ? 'selected' : '') + '>' + esc(a.nm) + '</option>'; }).join('') + '</select></label></div>' +
@@ -971,7 +1059,7 @@ window.renderOnboarding = function () {
         '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'v2RegTech()' : 'v2RegClient()') + '">✅ تأكيد التسجيل وفتح الحساب</button></div>';
     }
   }
-  h += '<div class="g2"><button type="button" class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">📲 تثبيت التطبيق</button><button type="button" class="btn btn-soft btn-sm" onclick="openAboutModal()">ℹ️ عن التطبيق</button></div></div>';
+  h += '<div class="g2"><button type="button" class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">' + esc(tv2('installBtn')) + '</button><button type="button" class="btn btn-soft btn-sm" onclick="openAboutModal()">' + esc(tv2('aboutBtn')) + '</button></div></div>';
 
   $('view').innerHTML = h;
   if (r !== 'admin' && mode === 'register') {
@@ -982,7 +1070,7 @@ window.renderOnboarding = function () {
   }
 };
 
-// 10) إنشاء الطلبات + التوجيه بـ ETA + حماية القُصّر + تتبع مسار OSRM
+// 12) الطلبات والتتبع (OSRM + ETA + حماية القُصّر)
 window.createOrder = function (svcId, mode, techId, note, pay) {
   var c = S.customer; if (!c) { toast('سجّلي دخولك أولاً'); return null; }
   var sv = SERVICES.find(function (x) { return x.id === svcId; }) || SERVICES[0];
@@ -1006,7 +1094,7 @@ window.createOrder = function (svcId, mode, techId, note, pay) {
     guardianApproved: !minor, adultPresentConfirmed: !minor,
     visitOtp: visitOtp, visitStartedWithOtp: false,
     severity: S.orderDraft.triageLevel || triage.level,
-    svcId: sv.id, svcNm: sv.nm, price: price, pay: pay || 'cash',
+    svcId: sv.id, svcNm: v2SvcName(sv), price: price, pay: pay || 'cash',
     lat: S.gps.lat, lng: S.gps.lng, area: S.gps.area || 'سموحة', ad: formatShortAddr(S.gps), note: note || '',
     techId: chosen ? chosen.id : '', techNm: chosen ? chosen.nm : 'بانتظار فني', techPh: chosen ? chosen.ph : '',
     techLat: chosen ? chosen.lat : S.gps.lat, techLng: chosen ? chosen.lng : S.gps.lng,
@@ -1014,10 +1102,10 @@ window.createOrder = function (svcId, mode, techId, note, pay) {
     pin: visitOtp, st: minor ? 'awaiting_guardian' : (chosen ? 'pending_accept' : 'unassigned'),
     triedTechs: chosen ? [chosen.id] : [],
     acceptDeadline: (!minor && chosen) ? (now + Number(S.slaCfg.acceptSec || 300) * 1000) : 0, moveDeadline: 0,
-    messages: [{ id: uid('m'), from: 'sys', name: 'نجدة', tx: minor ? ('🛡️ طلب آمن للقاصر #' + oid + ' — بانتظار موافقة ولي الأمر') : ('تم إنشاء الطلب #' + oid + (etaInfo ? (' • زمن الوصول المتوقع ~' + etaInfo.etaMin + ' د') : '')), t: tm() }],
+    messages: [{ id: uid('m'), from: 'sys', name: 'نجدة', tx: minor ? ('🛡️ طلب آمن للقاصر #' + oid + ' — بانتظار موافقة ولي الأمر') : ('تم إنشاء الطلب #' + oid + (etaInfo ? (' • ETA ~' + etaInfo.etaMin + 'm') : '')), t: tm() }],
     t: tm()
   };
-  if (minor) v2AddVisitNotif(o, '📩 طلب جديد بانتظار موافقتك', 'طلب ' + sv.nm + ' — الفني المقترح: ' + o.techNm);
+  if (minor) v2AddVisitNotif(o, '📩 طلب جديد بانتظار موافقتك', 'طلب ' + v2SvcName(sv) + ' — الفني المقترح: ' + o.techNm);
   S.orders.unshift(o);
   if (!minor && S.checkInCfg.autoOnOrder) startCheckInTimer(S.checkInCfg.defaultMin || 15, oid);
   saveAll(); syncOrderFirebase(o);
@@ -1033,26 +1121,26 @@ window.openOrderModal = function (svcId) {
     .map(function (t) { return { t: t, eta: calcAlexEta(S.gps.lat, S.gps.lng, t.lat, t.lng) }; })
     .sort(function (a, b) { return a.eta.etaMin - b.eta.etaMin; });
 
-  var payOpts = '<option value="cash">كاش عند الزيارة</option>' +
+  var payOpts = '<option value="cash">كاش عند الزيارة / Cash</option>' +
     (S.payCfg && S.payCfg.vodafone ? '<option value="vodafone">فودافون كاش</option>' : '') +
     (S.payCfg && S.payCfg.instapay ? '<option value="instapay">إنستاباي</option>' : '') +
     (S.payCfg && S.payCfg.paymob ? '<option value="paymob">دفع إلكتروني</option>' : '');
 
   var minor = isMinorAcc(S.customer);
-  var bestEta = techs[0] ? ('⏱️ أسرع فني متاح: ' + techs[0].t.nm + ' (~' + techs[0].eta.etaMin + ' د عبر ' + techs[0].eta.corridor + ')') : 'سيتم التوجيه تلقائياً لأقرب فني معتمد متاح';
+  var bestEta = techs[0] ? ('⏱️ ' + techs[0].t.nm + ' (~' + techs[0].eta.etaMin + ' د • ' + techs[0].eta.corridor + ')') : 'سيتم التوجيه لأقرب فني معتمد متاح';
 
-  modal('<div class="stk"><div class="btw"><strong>' + sv.ic + ' ' + esc(sv.nm) + ' (' + sv.base + ' ج.م)</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
-    (minor ? '<div class="minor-bar xs">🛡️ <strong>طلب آمن للقاصر مفعّل:</strong> سيصل إشعار فوري لولي أمرك للموافقة وتأكيد حضور شخص بالغ قبل كشف عنوانك التفصيلي أو إرسال الفني.</div>' : '') +
+  modal('<div class="stk"><div class="btw"><strong>' + sv.ic + ' ' + esc(v2SvcName(sv)) + ' (' + sv.base + ' EGP)</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+    (minor ? '<div class="minor-bar xs">🛡️ <strong>طلب آمن للقاصر:</strong> يُشترط موافقة ولي الأمر وحضور بالغ قبل إرسال الفني.</div>' : '') +
     '<div class="box-pri xs">📍 ' + esc(formatShortAddr(S.gps)) + '<br>' + esc(bestEta) + '</div>' +
-    '<div class="g2"><button type="button" class="btn ' + (S.orderDraft.mode === 'auto' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.orderDraft.mode=\'auto\';openOrderModal(\'' + sv.id + '\')">⚡ الأسرع وصولاً (ETA)</button>' +
-    '<button type="button" class="btn ' + (S.orderDraft.mode === 'manual' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.orderDraft.mode=\'manual\';openOrderModal(\'' + sv.id + '\')">🎯 اختاري فني معيّن</button></div>' +
+    '<div class="g2"><button type="button" class="btn ' + (S.orderDraft.mode === 'auto' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.orderDraft.mode=\'auto\';openOrderModal(\'' + sv.id + '\')">⚡ الأسرع (ETA)</button>' +
+    '<button type="button" class="btn ' + (S.orderDraft.mode === 'manual' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.orderDraft.mode=\'manual\';openOrderModal(\'' + sv.id + '\')">🎯 اختاري فني</button></div>' +
     (S.orderDraft.mode === 'manual' ? (techs.length ? '<select id="ordTech" class="inp">' + techs.map(function (x) {
       return '<option value="' + esc(x.t.id) + '" ' + (x.t.id === S.orderDraft.techId ? 'selected' : '') + '>' + esc(x.t.nm) + ' • ⏱️ ' + x.eta.etaMin + ' د (' + x.eta.roadKm + ' كم) • ' + x.t.fee + ' ج.م</option>';
     }).join('') + '</select>' : '<div class="box-warn xs">لا يوجد فني معتمد لهذا التخصص حالياً.</div>') : '') +
-    '<label class="xs">طريقة الدفع<select id="ordPay" class="inp">' + payOpts + '</select></label>' +
-    '<input id="ordNote" class="inp" value="' + esc(preNote) + '" placeholder="وصفي المشكلة (يتم فحص الخطورة تلقائياً)..." oninput="v2LiveOrderCheck(this.value)">' +
+    '<select id="ordPay" class="inp">' + payOpts + '</select>' +
+    '<input id="ordNote" class="inp" value="' + esc(preNote) + '" placeholder="وصفي المشكلة..." oninput="v2LiveOrderCheck(this.value)">' +
     '<div id="ordLiveSev"></div>' +
-    '<button type="button" class="btn btn-org w100" onclick="submitOrderModal()">' + (minor ? '🛡️ إرسال الطلب لموافقة ولي الأمر' : '✅ تأكيد الطلب الآن') + '</button></div>');
+    '<button type="button" class="btn btn-org w100" onclick="submitOrderModal()">' + (minor ? '🛡️ إرسال لموافقة ولي الأمر' : '✅ تأكيد الطلب الآن') + '</button></div>');
   if (preNote) v2LiveOrderCheck(preNote);
 };
 window.v2LiveOrderCheck = function (val) {
@@ -1066,22 +1154,22 @@ window.submitOrderModal = function () {
   if (!o) return;
   S.orderDraft.mode = 'auto'; S.orderDraft.techId = ''; S.orderDraft.triageLevel = '';
   closeModal(); S.tab = 'orders'; render();
-  toast(o.st === 'awaiting_guardian' ? '🛡️ تم إرسال الطلب لموافقة ولي الأمر' : ('✅ تم إنشاء الطلب #' + o.id));
+  toast(o.st === 'awaiting_guardian' ? '🛡️ بانتظار موافقة ولي الأمر' : ('✅ تم إنشاء الطلب #' + o.id));
 };
 
 window.openOrdTrackModal = function (oid) {
   var o = S.orders.find(function (x) { return x.id === oid; }); if (!o) return;
   var eta = o.techId ? calcAlexEta(o.lat, o.lng, o.techLat || o.lat, o.techLng || o.lng) : null;
-  modal('<div class="stk"><div class="btw"><strong>🗺️ تتبع #' + esc(o.id) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+  modal('<div class="stk"><div class="btw"><strong>🗺️ #' + esc(o.id) + '</strong><button type="button" class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
     '<div id="trkMap" class="map-wrap"></div>' +
     '<div id="trkEtaBox" class="box-pri xs"><strong>' + esc(STATUS_AR[o.st] || o.st) + '</strong> • 👷 ' + esc(o.techNm) +
-      (eta ? ('<br>⏱️ الوصول المتوقع: <strong>' + eta.etaMin + ' دقيقة</strong> (' + eta.roadKm + ' كم • ' + esc(eta.corridor) + ' • ' + esc(eta.trafficLbl) + ')') : '') +
+      (eta ? ('<br>⏱️ ETA: <strong>' + eta.etaMin + ' د</strong> (' + eta.roadKm + ' كم • ' + esc(eta.corridor) + ')') : '') +
       '<br>📍 ' + esc(o.ad) + '</div>' +
     '<div class="g2">' +
-      (o.techId ? '<button type="button" class="btn btn-cyan btn-sm" onclick="v2OpenTechQr(\'' + jsArg(o.techId) + '\',\'' + jsArg(o.id) + '\')">🪪 هوية الفني QR</button>' : '<span></span>') +
-      '<button type="button" class="btn btn-soft btn-sm" onclick="openOrdChat(\'' + jsArg(o.id) + '\',\'client\')">💬 رسائل الطلب</button>' +
+      (o.techId ? '<button type="button" class="btn btn-cyan btn-sm" onclick="v2OpenTechQr(\'' + jsArg(o.techId) + '\',\'' + jsArg(o.id) + '\')">🪪 QR الفني</button>' : '<span></span>') +
+      '<button type="button" class="btn btn-soft btn-sm" onclick="openOrdChat(\'' + jsArg(o.id) + '\',\'client\')">💬 رسائل</button>' +
     '</div>' +
-    (canSeeTechPhone(o) ? '<a class="btn btn-ok btn-sm" href="tel:' + esc(cleanPhone(o.techPh)) + '">📞 اتصال بالفني (' + esc(o.techPh) + ')</a>' : '<div class="box-warn xs">🔒 رقم هاتف الفني يظهر تلقائياً بمجرد قبوله للطلب.</div>') + '</div>');
+    (canSeeTechPhone(o) ? '<a class="btn btn-ok btn-sm" href="tel:' + esc(cleanPhone(o.techPh)) + '">📞 ' + esc(o.techPh) + '</a>' : '<div class="box-warn xs">🔒 رقم هاتف الفني يظهر بعد القبول.</div>') + '</div>');
 
   setTimeout(function () {
     var el = $('trkMap'); if (!el || typeof L === 'undefined') return;
@@ -1097,7 +1185,7 @@ window.openOrdTrackModal = function (oid) {
         if (rt && rt.pts.length) {
           var pl = L.polyline(rt.pts, { color: '#00e5ff', weight: 4 }).addTo(m);
           m.fitBounds(pl.getBounds(), { padding: [24, 24] });
-          if ($('trkEtaBox')) $('trkEtaBox').innerHTML += '<br>🛣️ <strong>توجيه شبكة الطرق (OSRM):</strong> ' + rt.etaMin + ' دقيقة • ' + rt.roadKm + ' كم';
+          if ($('trkEtaBox')) $('trkEtaBox').innerHTML += '<br>🛣️ <strong>OSRM:</strong> ' + rt.etaMin + ' د • ' + rt.roadKm + ' كم';
         } else {
           L.polyline([[o.techLat || o.lat, o.techLng || o.lng], [o.lat, o.lng]], { color: '#ff6d00', dashArray: '6 6', weight: 3 }).addTo(m);
         }
@@ -1106,7 +1194,7 @@ window.openOrdTrackModal = function (oid) {
   }, 50);
 };
 
-// 11) شاشات العميل الكاملة (شريط التبديل والـ GPS ظاهر دايماً فوق الخريطة)
+// 13) شاشات العميل المترجمة بالكامل
 window.renderClient = function () {
   var c = S.customer, minor = isMinorAcc(c), adult = isAdultGuardian(c);
   var myOrds = S.orders.filter(function (o) { return c && o.clId === c.id; });
@@ -1117,33 +1205,33 @@ window.renderClient = function () {
   }) : [];
   var gBadge = guardPendingOrds.length + guardAlerts.length;
 
-  var hdr = '<div class="hdr"><div class="hdr-brand">' + logoSvg(34, false) + '<div><span>نجدة</span><span class="sub">NAGDA V2</span></div></div><div class="row"><button type="button" class="btn btn-soft btn-sm" onclick="openAccountSwitchModal()" title="تبديل الحساب">⇄</button><button type="button" class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>';
+  var hdr = '<div class="hdr"><div class="hdr-brand">' + logoSvg(34, false) + '<div><span>نجدة</span><span class="sub">NAGDA</span></div></div><div class="row"><button type="button" class="btn btn-soft btn-sm" onclick="openAccountSwitchModal()" title="Switch">⇄</button><button type="button" class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>';
   var body = '';
 
   if (S.tab === 'home') {
     body = renderCheckInBanner() +
-      '<div class="hero stk"><div class="btw"><div><div class="lg b">أهلاً يا ' + esc(c ? c.nm.split(' ')[0] : 'عميل') + ' 👋</div><div class="xs" style="color:#b6c7dc">' + (minor ? '🛡️ حساب قاصر محمي (&lt; 18 سنة)' : '👤 عميل / ولي أمر معتمد') + '</div></div><button type="button" class="btn btn-org btn-sm" onclick="openCheckInModal()">🛡️ اطمئنان</button></div>' +
+      '<div class="hero stk"><div class="btw"><div><div class="lg b">' + esc(tv2('welcome')) + ' ' + esc(c ? c.nm.split(' ')[0] : 'NAGDA') + ' 👋</div><div class="xs" style="color:#b6c7dc">' + (minor ? '🛡️ Minor (&lt;18)' : '👤 Verified Account') + '</div></div><button type="button" class="btn btn-org btn-sm" onclick="openCheckInModal()">' + esc(tv2('safety')) + '</button></div>' +
       '<div class="xs" style="background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px">📍 ' + esc(formatShortAddr(S.gps)) + '</div>' +
-      '<div class="g2"><button type="button" class="btn btn-cyan btn-sm" onclick="v2UpdateClientGps()">⚡ تحديد موقعي GPS</button><button type="button" class="btn btn-soft btn-sm" style="background:rgba(255,255,255,.1);color:#fff" onclick="openAddrModal()">🏠 تعديل العنوان</button></div></div>' +
-      (minor ? '<div class="minor-bar stk"><div class="btw"><strong>🛡️ وضع حماية القُصّر مفعّل</strong><span class="pill pri">&lt; 18 سنة</span></div><div class="xs">للطوارئ الخطيرة: استغاثة فورية بلا انتظار. للصيانة العادية: موافقة ولي الأمر + كود الزيارة.</div><button type="button" class="btn btn-indigo w100" onclick="v2OpenMinorSafeModal()">🛡️ طلب آمن للقاصر (Safe Request)</button></div>' : '') +
+      '<div class="g2"><button type="button" class="btn btn-cyan btn-sm" onclick="v2UpdateClientGps()">' + esc(tv2('gpsNow')) + '</button><button type="button" class="btn btn-soft btn-sm" style="background:rgba(255,255,255,.1);color:#fff" onclick="openAddrModal()">' + esc(tv2('editAddr')) + '</button></div></div>' +
+      (minor ? '<div class="minor-bar stk"><button type="button" class="btn btn-indigo w100" onclick="v2OpenMinorSafeModal()">' + esc(tv2('minorBtn')) + '</button></div>' : '') +
       '<div class="g2">' +
-        '<button type="button" class="btn btn-pri" style="padding:12px 8px;flex-direction:column;gap:3px" onclick="v2OpenVoiceModal()"><span style="font-size:20px">🎤</span><span class="xs">اطلب بصوتك (مصري)</span></button>' +
-        '<button type="button" class="btn btn-cyan" style="padding:12px 8px;flex-direction:column;gap:3px" onclick="v2OpenTriageModal(\'\')"><span style="font-size:20px">🧠</span><span class="xs">تصنيف خطورة الحالة</span></button>' +
+        '<button type="button" class="btn btn-pri" style="padding:12px 8px;flex-direction:column;gap:3px" onclick="v2OpenVoiceModal()"><span style="font-size:20px">🎤</span><span class="xs">' + esc(tv2('voiceBtn')) + '</span></button>' +
+        '<button type="button" class="btn btn-cyan" style="padding:12px 8px;flex-direction:column;gap:3px" onclick="v2OpenTriageModal(\'\')"><span style="font-size:20px">🧠</span><span class="xs">' + esc(tv2('triageBtn')) + '</span></button>' +
       '</div>' +
-      '<div class="card stk"><strong class="sm">⚡ اطلب خدمة طوارئ (توجيه بأسرع زمن وصول ETA)</strong><div class="sv-grid">' + SERVICES.map(function (s) {
-        return '<button type="button" class="sv-card" onclick="openOrderModal(\'' + s.id + '\')"><div class="sv-ic">' + s.ic + '</div><div><div class="b sm">' + esc(s.nm) + '</div><div class="xs mut">' + s.base + ' ج.م</div></div></button>';
+      '<div class="card stk"><strong class="sm">' + esc(tv2('reqTitle')) + '</strong><div class="sv-grid">' + SERVICES.map(function (s) {
+        return '<button type="button" class="sv-card" onclick="openOrderModal(\'' + s.id + '\')"><div class="sv-ic">' + s.ic + '</div><div><div class="b sm">' + esc(v2SvcName(s)) + '</div><div class="xs mut">' + s.base + ' EGP</div></div></button>';
       }).join('') + '</div></div>' +
-      '<div class="card stk"><strong class="sm">🚨 خطوط الطوارئ الرسمية في مصر</strong><div class="em-grid">' + EMERGENCY_NUMS.map(function (e) {
+      '<div class="card stk"><strong class="sm">' + esc(tv2('emergTitle')) + '</strong><div class="em-grid">' + EMERGENCY_NUMS.map(function (e) {
         return '<a class="em-btn" href="tel:' + e.n + '"><span>' + e.ic + ' ' + e.nm + '</span><span class="mono">' + e.n + '</span></a>';
       }).join('') + '</div></div>';
   } else if (S.tab === 'map') {
     var topBar = '<div class="card stk">' +
       '<div class="g3">' +
-        '<button type="button" class="btn ' + (S.clMapView === 'interactive' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'interactive\';saveAll();render()">🛰️ تفاعلية</button>' +
-        '<button type="button" class="btn ' + (S.clMapView === 'google' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'google\';saveAll();render()">🗺️ جوجل</button>' +
-        '<button type="button" class="btn ' + (S.clMapView === 'gis' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'gis\';saveAll();render()">📊 ذكاء GIS</button>' +
+        '<button type="button" class="btn ' + (S.clMapView === 'interactive' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'interactive\';saveAll();render()">' + esc(tv2('mapInter')) + '</button>' +
+        '<button type="button" class="btn ' + (S.clMapView === 'google' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'google\';saveAll();render()">' + esc(tv2('mapGoogle')) + '</button>' +
+        '<button type="button" class="btn ' + (S.clMapView === 'gis' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'gis\';saveAll();render()">' + esc(tv2('mapGis')) + '</button>' +
       '</div>' +
-      '<button type="button" class="btn btn-cyan btn-sm w100" onclick="v2UpdateClientGps()">⚡ تحديد موقعي بالـ GPS الآن</button>' +
+      '<button type="button" class="btn btn-cyan btn-sm w100" onclick="v2UpdateClientGps()">' + esc(tv2('gpsNow')) + '</button>' +
     '</div>';
     if (S.clMapView === 'gis') {
       body = topBar + renderGisPanelHtml('clGisMap');
@@ -1153,10 +1241,10 @@ window.renderClient = function () {
           return '<button type="button" class="chip ' + (S.gps.area === a.nm ? 'on' : '') + '" onclick="S.gps.area=\'' + jsArg(a.nm) + '\';S.gps.lat=' + a.lat + ';S.gps.lng=' + a.lng + ';saveAll();render()">' + esc(a.nm) + '</button>';
         }).join('') + '</div>' +
         (S.clMapView === 'google'
-          ? (isOffline() ? '<div class="box-warn xs ctr">📵 خرائط جوجل تحتاج إنترنت — بدّلي للخريطة التفاعلية.</div>'
-            : '<div class="row btw"><span class="xs b" style="color:var(--ok)">Google Maps</span><div class="row"><button type="button" class="chip ' + (S.googleMapType === 'm' ? 'on' : '') + '" onclick="S.googleMapType=\'m\';render()">شوارع</button><button type="button" class="chip ' + (S.googleMapType === 'h' ? 'on' : '') + '" onclick="S.googleMapType=\'h\';render()">قمر صناعي</button></div></div><div class="map-wrap tall"><iframe style="width:100%;height:100%;border:0" allowfullscreen src="' + buildGoogleEmbedUrl(S.gps.lat, S.gps.lng, S.googleMapType) + '"></iframe></div>')
+          ? (isOffline() ? '<div class="box-warn xs ctr">📵 Offline</div>'
+            : '<div class="row btw"><span class="xs b" style="color:var(--ok)">Google Maps</span><div class="row"><button type="button" class="chip ' + (S.googleMapType === 'm' ? 'on' : '') + '" onclick="S.googleMapType=\'m\';render()">Streets</button><button type="button" class="chip ' + (S.googleMapType === 'h' ? 'on' : '') + '" onclick="S.googleMapType=\'h\';render()">Satellite</button></div></div><div class="map-wrap tall"><iframe style="width:100%;height:100%;border:0" allowfullscreen src="' + buildGoogleEmbedUrl(S.gps.lat, S.gps.lng, S.googleMapType) + '"></iframe></div>')
           : '<div id="clMap" class="map-wrap tall"></div>') +
-        '<div class="row"><input id="clPasteInp" class="inp mono xs" placeholder="الصقي رقم أو رابط Google Maps..."><button type="button" class="btn btn-cyan btn-sm" onclick="applyPasteLoc()">تطبيق</button></div>' +
+        '<div class="row"><input id="clPasteInp" class="inp mono xs" placeholder="Google Maps link / lat,lng..."><button type="button" class="btn btn-cyan btn-sm" onclick="applyPasteLoc()">OK</button></div>' +
         '<div class="box-pri xs">📍 ' + esc(formatShortAddr(S.gps)) + '<br><span class="mono">' + S.gps.lat.toFixed(6) + ', ' + S.gps.lng.toFixed(6) + '</span></div>' +
         externalNavLinksHtml(S.gps.lat, S.gps.lng) + '</div>';
     }
@@ -1169,33 +1257,33 @@ window.renderClient = function () {
       if (S.techSort === 'rate') return techRatingFull(b.id).avg - techRatingFull(a.id).avg;
       return calcAlexEta(S.gps.lat, S.gps.lng, a.lat, a.lng).etaMin - calcAlexEta(S.gps.lat, S.gps.lng, b.lat, b.lng).etaMin;
     });
-    body = '<div class="card stk"><strong class="sm">👷 الفنيون المعتمدون — مرتّبون بالأسرع وصولاً (ETA)</strong>' +
-      '<input class="inp" placeholder="ابحثي بالاسم أو المنطقة..." value="' + esc(S.techSearch) + '" oninput="S.techSearch=this.value;render()">' +
-      '<div class="g2"><select class="inp" onchange="S.techSvcFilter=this.value;render()"><option value="all">كل التخصصات</option>' + SERVICES.map(function (s) { return '<option value="' + s.id + '" ' + (S.techSvcFilter === s.id ? 'selected' : '') + '>' + s.ic + ' ' + esc(s.nm) + '</option>'; }).join('') + '</select>' +
-      '<select class="inp" onchange="S.techSort=this.value;render()"><option value="dist" ' + (S.techSort === 'dist' ? 'selected' : '') + '>⏱️ الأسرع وصولاً (ETA)</option><option value="rate" ' + (S.techSort === 'rate' ? 'selected' : '') + '>⭐ الأعلى تقييماً</option></select></div></div>' +
+    body = '<div class="card stk"><strong class="sm">👷 ' + esc(tv2('techs')) + ' (ETA)</strong>' +
+      '<input class="inp" placeholder="Search..." value="' + esc(S.techSearch) + '" oninput="S.techSearch=this.value;render()">' +
+      '<div class="g2"><select class="inp" onchange="S.techSvcFilter=this.value;render()"><option value="all">All</option>' + SERVICES.map(function (s) { return '<option value="' + s.id + '" ' + (S.techSvcFilter === s.id ? 'selected' : '') + '>' + s.ic + ' ' + esc(v2SvcName(s)) + '</option>'; }).join('') + '</select>' +
+      '<select class="inp" onchange="S.techSort=this.value;render()"><option value="dist" ' + (S.techSort === 'dist' ? 'selected' : '') + '>⏱️ ETA</option><option value="rate" ' + (S.techSort === 'rate' ? 'selected' : '') + '>⭐ Rating</option></select></div></div>' +
       (list.length ? list.map(function (t) {
         var rt = techRatingFull(t.id), eta = calcAlexEta(S.gps.lat, S.gps.lng, t.lat, t.lng);
-        return '<div class="card stk"><div class="btw"><div><div class="b">' + esc(t.nm) + ' <span class="pill ok">موثّق ✓</span></div><div class="xs mut">' + esc(t.area) + ' • ⏱️ <strong>' + eta.etaMin + ' دقيقة</strong> (' + eta.roadKm + ' كم) • ' + t.fee + ' ج.م</div></div><div class="ctr"><div class="b" style="color:#ffb300">★ ' + (rt.cnt ? rt.avg : 'جديد') + '</div><span class="pill ' + eta.trafficCls + '">' + esc(eta.trafficLbl) + '</span></div></div>' +
-          '<div class="row wrap" style="gap:5px"><button type="button" class="btn btn-cyan btn-sm" onclick="v2OpenTechQr(\'' + jsArg(t.id) + '\',\'\')">🪪 الهوية QR</button><button type="button" class="btn btn-soft btn-sm" onclick="openTechReviewsModal(\'' + jsArg(t.id) + '\')">💬 الآراء (' + rt.cnt + ')</button><button type="button" class="btn btn-pri btn-sm" onclick="S.orderDraft.mode=\'manual\';S.orderDraft.techId=\'' + jsArg(t.id) + '\';openOrderModal(\'' + jsArg(t.svc) + '\')">اطلب الآن</button></div></div>';
-      }).join('') : '<div class="card ctr xs mut">لا يوجد فنيون معتمدون مطابقون حالياً.</div>');
+        return '<div class="card stk"><div class="btw"><div><div class="b">' + esc(t.nm) + ' <span class="pill ok">✓</span></div><div class="xs mut">' + esc(t.area) + ' • ⏱️ <strong>' + eta.etaMin + 'm</strong> (' + eta.roadKm + ' km) • ' + t.fee + ' EGP</div></div><div class="ctr"><div class="b" style="color:#ffb300">★ ' + (rt.cnt ? rt.avg : 'New') + '</div><span class="pill ' + eta.trafficCls + '">' + esc(eta.trafficLbl) + '</span></div></div>' +
+          '<div class="row wrap" style="gap:5px"><button type="button" class="btn btn-cyan btn-sm" onclick="v2OpenTechQr(\'' + jsArg(t.id) + '\',\'\')">🪪 QR</button><button type="button" class="btn btn-soft btn-sm" onclick="openTechReviewsModal(\'' + jsArg(t.id) + '\')">💬 (' + rt.cnt + ')</button><button type="button" class="btn btn-pri btn-sm" onclick="S.orderDraft.mode=\'manual\';S.orderDraft.techId=\'' + jsArg(t.id) + '\';openOrderModal(\'' + jsArg(t.svc) + '\')">Order</button></div></div>';
+      }).join('') : '<div class="card ctr xs mut">لا يوجد فنيون معتمدون حالياً (يمكن إضافة بيانات العرض من إعدادات الإدارة).</div>');
   } else if (S.tab === 'orders') {
-    body = '<div class="stk"><strong class="sm">📋 طلباتي (' + myOrds.length + ')</strong>' +
+    body = '<div class="stk"><strong class="sm">📋 ' + esc(tv2('orders')) + ' (' + myOrds.length + ')</strong>' +
       (myOrds.length ? myOrds.map(function (o) {
         var seePh = canSeeTechPhone(o);
-        var sevPill = o.severity === 'urgent' ? '<span class="pill warn">🟠 عاجل</span>' : '<span class="pill ok">🟢 صيانة</span>';
+        var sevPill = o.severity === 'urgent' ? '<span class="pill warn">🟠 Urgent</span>' : '<span class="pill ok">🟢 Routine</span>';
         return '<div class="card stk"><div class="btw"><strong>#' + esc(o.id) + ' • ' + esc(o.svcNm) + '</strong><span class="pill ' + (STATUS_CLS[o.st] || '') + '">' + esc(STATUS_AR[o.st] || o.st) + '</span></div>' +
-          '<div class="row wrap" style="gap:5px">' + sevPill + (o.isMinorOrder ? '<span class="pill pri">🛡️ طلب قاصر محمي</span>' : '') + (o.etaMin ? '<span class="pill">⏱️ ~' + o.etaMin + ' د</span>' : '') + '</div>' +
-          '<div class="xs mut">👷 ' + esc(o.techNm) + ' • ' + o.price + ' ج.م (' + esc(v2PayLbl(o.pay)) + ')' +
-          (!o.isMinorOrder ? (' • 🔐 كود الزيارة: <strong class="mono">' + esc(o.visitOtp || o.pin) + '</strong>') : ' • 🔐 كود الزيارة لدى ولي الأمر فقط') +
+          '<div class="row wrap" style="gap:5px">' + sevPill + (o.isMinorOrder ? '<span class="pill pri">🛡️ Minor</span>' : '') + (o.etaMin ? '<span class="pill">⏱️ ~' + o.etaMin + 'm</span>' : '') + '</div>' +
+          '<div class="xs mut">👷 ' + esc(o.techNm) + ' • ' + o.price + ' EGP (' + esc(v2PayLbl(o.pay)) + ')' +
+          (!o.isMinorOrder ? (' • 🔐 OTP: <strong class="mono">' + esc(o.visitOtp || o.pin) + '</strong>') : ' • 🔐 OTP لدى ولي الأمر') +
           '<br>📍 ' + esc(o.ad) + '</div>' +
           v2PayBox(o) +
-          (o.st === 'awaiting_guardian' ? '<div class="minor-bar xs">⏳ بانتظار موافقة ولي الأمر (' + esc(o.guardianNm || 'ولي الأمر') + ') وتأكيد حضور شخص بالغ — عنوانك التفصيلي مخفي عن الفني حالياً.</div>' : '') +
-          '<div class="row wrap" style="gap:5px"><button type="button" class="btn btn-cyan btn-sm" onclick="openOrdTrackModal(\'' + jsArg(o.id) + '\')">🗺️ تتبع المسار</button>' +
-          (o.techId ? '<button type="button" class="btn btn-soft btn-sm" onclick="v2OpenTechQr(\'' + jsArg(o.techId) + '\',\'' + jsArg(o.id) + '\')">🪪 QR الفني</button>' : '') +
-          '<button type="button" class="btn btn-soft btn-sm" onclick="openOrdChat(\'' + jsArg(o.id) + '\',\'client\')">💬 رسائل</button>' +
-          (seePh ? '<a class="btn btn-ok btn-sm" href="tel:' + esc(cleanPhone(o.techPh)) + '">📞 اتصال</a>' : '') +
-          (o.st === 'done' && o.techId ? '<button type="button" class="btn btn-pri btn-sm" onclick="openReviewModal(\'' + jsArg(o.techId) + '\')">⭐ تقييم</button>' : '') +
-          (o.st !== 'done' && o.st !== 'cancelled' ? '<button type="button" class="btn btn-red btn-sm" onclick="v2CancelOrder(\'' + jsArg(o.id) + '\')">إلغاء</button>' : '') +
+          (o.st === 'awaiting_guardian' ? '<div class="minor-bar xs">⏳ بانتظار موافقة ولي الأمر (' + esc(o.guardianNm || 'ولي الأمر') + ').</div>' : '') +
+          '<div class="row wrap" style="gap:5px"><button type="button" class="btn btn-cyan btn-sm" onclick="openOrdTrackModal(\'' + jsArg(o.id) + '\')">🗺️ Track</button>' +
+          (o.techId ? '<button type="button" class="btn btn-soft btn-sm" onclick="v2OpenTechQr(\'' + jsArg(o.techId) + '\',\'' + jsArg(o.id) + '\')">🪪 QR</button>' : '') +
+          '<button type="button" class="btn btn-soft btn-sm" onclick="openOrdChat(\'' + jsArg(o.id) + '\',\'client\')">💬</button>' +
+          (seePh ? '<a class="btn btn-ok btn-sm" href="tel:' + esc(cleanPhone(o.techPh)) + '">📞</a>' : '') +
+          (o.st === 'done' && o.techId ? '<button type="button" class="btn btn-pri btn-sm" onclick="openReviewModal(\'' + jsArg(o.techId) + '\')">⭐</button>' : '') +
+          (o.st !== 'done' && o.st !== 'cancelled' ? '<button type="button" class="btn btn-red btn-sm" onclick="v2CancelOrder(\'' + jsArg(o.id) + '\')">✕</button>' : '') +
           '</div></div>';
       }).join('') : '<div class="card ctr xs mut">لا توجد طلبات مسجّلة حتى الآن.</div>') + '</div>';
   } else if (S.tab === 'guardian' && adult) {
@@ -1204,41 +1292,39 @@ window.renderClient = function () {
       return (c.email && n.guardianEmail && normEmail(n.guardianEmail) === normEmail(c.email)) ||
              (c.ph && n.guardianPh && normPhoneKey(n.guardianPh) === normPhoneKey(c.ph));
     });
-    body = '<div class="stk"><div class="card stk"><strong class="sm">👨‍👩‍👧 مركز حماية القُصّر وإشراف ولي الأمر</strong><div class="xs mut">تظهر هنا طلبات القُصّر المرتبطين بإيميلك (<span class="mono">' + esc(c.email || '—') + '</span>) أو رقمك (<span class="mono">' + esc(c.ph || '—') + '</span>) للموافقة والمتابعة اللحظية وكود الزيارة.</div></div>' +
-      (guardAlerts.length ? '<div class="card stk"><strong class="sm" style="color:var(--red)">🚨 تنبيهات الخطر الفوري للقاصر (' + guardAlerts.length + ')</strong>' + guardAlerts.map(function (a) {
+    body = '<div class="stk"><div class="card stk"><strong class="sm">👨‍👩‍👧 ' + esc(tv2('guardian')) + '</strong><div class="xs mut"><span class="mono">' + esc(c.email || '—') + '</span> • <span class="mono">' + esc(c.ph || '—') + '</span></div></div>' +
+      (guardAlerts.length ? '<div class="card stk"><strong class="sm" style="color:var(--red)">🚨 تنبيهات الخطر الفوري (' + guardAlerts.length + ')</strong>' + guardAlerts.map(function (a) {
         return '<div class="box-red xs"><strong>[' + esc(a.t) + '] ' + esc(a.childNm) + '</strong>: ' + esc(a.reason) + '<br>📍 ' + esc(a.ad) + '</div>';
       }).join('') + '</div>' : '') +
       (trackedMinorOrds.length ? trackedMinorOrds.map(function (o) {
         var techObj = S.techs.find(function (t) { return t.id === o.techId; });
         var selfie = techObj && techObj.docs && techObj.docs.selfie;
         return '<div class="card stk"><div class="btw"><strong>🛡️ #' + esc(o.id) + ' — ' + esc(o.clNm) + '</strong><span class="pill ' + (STATUS_CLS[o.st] || 'warn') + '">' + esc(STATUS_AR[o.st] || o.st) + '</span></div>' +
-          '<div class="row">' +
-            (selfie ? '<img src="' + selfie + '" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--ok)">' : '<div class="sv-ic">👷</div>') +
-            '<div class="xs"><strong>الفني: ' + esc(o.techNm) + '</strong> ' + (techObj && techObj.verified === 'approved' ? '<span class="pill ok">موثّق ✓</span>' : '') + '<br>الخدمة: ' + esc(o.svcNm) + ' (' + o.price + ' ج.م) • ⏱️ الوصول: ' + (o.etaMin || 12) + ' د</div>' +
-          '</div>' +
+          '<div class="row">' + (selfie ? '<img src="' + selfie + '" style="width:46px;height:46px;border-radius:50%;object-fit:cover">' : '<div class="sv-ic">👷</div>') +
+            '<div class="xs"><strong>' + esc(o.techNm) + '</strong> • ' + esc(o.svcNm) + ' (' + o.price + ' EGP) • ⏱️ ' + (o.etaMin || 12) + 'm</div></div>' +
           (o.st === 'awaiting_guardian'
             ? '<label class="row xs"><input id="admAdult_' + esc(o.id) + '" type="checkbox"><span>أقرّ بحضور شخص بالغ مسؤول مع القاصر طوال الزيارة</span></label>' +
-              '<div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="v2ApproveMinorOrder(\'' + jsArg(o.id) + '\')">✅ موافقة وإصدار كود الزيارة</button><button type="button" class="btn btn-red btn-sm" onclick="v2RejectMinorOrder(\'' + jsArg(o.id) + '\')">⛔ رفض</button></div>'
-            : '<div class="box-ok xs btw"><span>🔐 كود الزيارة (OTP): <strong class="mono lg">' + esc(o.visitOtp || o.pin) + '</strong></span><button type="button" class="btn btn-cyan btn-sm" onclick="openOrdTrackModal(\'' + jsArg(o.id) + '\')">🗺️ تتبع مباشر</button></div>') +
-          (o.techId ? '<button type="button" class="btn btn-soft btn-sm" onclick="v2OpenTechQr(\'' + jsArg(o.techId) + '\',\'' + jsArg(o.id) + '\')">🪪 عرض الهوية الرقمية للفني (QR)</button>' : '') +
+              '<div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="v2ApproveMinorOrder(\'' + jsArg(o.id) + '\')">✅ موافقة + OTP</button><button type="button" class="btn btn-red btn-sm" onclick="v2RejectMinorOrder(\'' + jsArg(o.id) + '\')">⛔ رفض</button></div>'
+            : '<div class="box-ok xs btw"><span>🔐 OTP: <strong class="mono lg">' + esc(o.visitOtp || o.pin) + '</strong></span><button type="button" class="btn btn-cyan btn-sm" onclick="openOrdTrackModal(\'' + jsArg(o.id) + '\')">🗺️ تتبع</button></div>') +
+          (o.techId ? '<button type="button" class="btn btn-soft btn-sm" onclick="v2OpenTechQr(\'' + jsArg(o.techId) + '\',\'' + jsArg(o.id) + '\')">🪪 QR الفني</button>' : '') +
         '</div>';
       }).join('') : '<div class="card ctr xs mut">لا توجد طلبات قُصّر مرتبطة بك حالياً.</div>') +
-      '<div class="card stk"><strong class="sm">🔔 إشعارات الزيارة اللحظية (وصول / بدء / انتهاء)</strong>' +
+      '<div class="card stk"><strong class="sm">🔔 إشعارات الزيارة</strong>' +
       (myNotifs.length ? myNotifs.slice(0, 12).map(function (n) {
-        return '<div class="xs" style="border-bottom:1px solid var(--bd);padding:5px 0"><strong>[' + esc(n.t) + '] ' + esc(n.stage) + '</strong> — #' + esc(n.orderId) + ' (' + esc(n.childNm) + ')<br><span class="mut">' + esc(n.detail) + '</span></div>';
-      }).join('') : '<div class="xs mut">ستظهر هنا إشعارات وصول الفني وبدء الخدمة وانتهائها تلقائياً.</div>') + '</div></div>';
+        return '<div class="xs" style="border-bottom:1px solid var(--bd);padding:5px 0"><strong>[' + esc(n.t) + '] ' + esc(n.stage) + '</strong> — #' + esc(n.orderId) + '<br><span class="mut">' + esc(n.detail) + '</span></div>';
+      }).join('') : '<div class="xs mut">—</div>') + '</div></div>';
   } else {
-    body = '<div class="stk"><div class="card stk"><div class="btw"><div><div class="b">' + esc(c ? c.nm : '—') + '</div><div class="xs mut mono">' + esc(c ? (c.email || 'بدون إيميل') : '') + '</div><div class="xs mut mono">📱 ' + esc(c ? c.ph : '') + '</div></div><span class="pill pri">' + esc(provLabel(c && c.provider)) + '</span></div>' +
-      (minor ? '<div class="box-pri xs">👨‍👩‍👧 ولي الأمر المرتبط: <strong>' + esc(c.guardianNm || '—') + '</strong> (<span class="mono">' + esc(c.guardianEmail || c.guardianPh || '—') + '</span>)</div>' : '') +
-      '<div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="v2OpenChangePhone(\'client\')">📱 تعديل رقم الهاتف</button><button type="button" class="btn btn-soft btn-sm" onclick="openCheckInModal()">🛡️ اطمئنان</button></div></div>' +
-      '<div class="card stk"><strong class="sm">🎨 اللغة والمظهر</strong><div class="row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' + Object.keys(V2_LANGS).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + V2_LANGS[k].nm + '</option>'; }).join('') + '</select><button type="button" class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>' +
-      '<div class="card stk"><strong class="sm">💾 استرجاع وحفظ الحساب</strong><div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="genRecoveryCode()">🔑 كود NGDA1</button><button type="button" class="btn btn-soft btn-sm" onclick="openRestoreModal()">🔄 استرجاع</button></div></div>' +
-      '<div class="g2"><button type="button" class="btn btn-soft btn-sm" onclick="openAboutModal()">ℹ️ عن التطبيق</button><button type="button" class="btn btn-red btn-sm" onclick="S.onboardDone=false;S.authMode=\'login\';render()">🚪 تسجيل خروج / تبديل</button></div></div>';
+    body = '<div class="stk"><div class="card stk"><div class="btw"><div><div class="b">' + esc(c ? c.nm : '—') + '</div><div class="xs mut mono">' + esc(c ? (c.email || '—') : '') + '</div><div class="xs mut mono">📱 ' + esc(c ? c.ph : '') + '</div></div><span class="pill pri">' + esc(provLabel(c && c.provider)) + '</span></div>' +
+      (minor ? '<div class="box-pri xs">👨‍👩‍👧 ' + esc(c.guardianNm || '—') + ' (<span class="mono">' + esc(c.guardianEmail || c.guardianPh || '—') + '</span>)</div>' : '') +
+      '<div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="v2OpenChangePhone(\'client\')">' + esc(tv2('changePhone')) + '</button><button type="button" class="btn btn-soft btn-sm" onclick="openCheckInModal()">' + esc(tv2('safety')) + '</button></div></div>' +
+      '<div class="card stk"><strong class="sm">' + esc(tv2('langTheme')) + '</strong><div class="row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' + Object.keys(V2_LANGS).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + V2_LANGS[k].nm + '</option>'; }).join('') + '</select><button type="button" class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>' +
+      '<div class="card stk"><strong class="sm">💾 NGDA1 Backup</strong><div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="genRecoveryCode()">🔑 NGDA1</button><button type="button" class="btn btn-soft btn-sm" onclick="openRestoreModal()">🔄 Restore</button></div></div>' +
+      '<div class="g2"><button type="button" class="btn btn-soft btn-sm" onclick="openAboutModal()">' + esc(tv2('aboutBtn')) + '</button><button type="button" class="btn btn-red btn-sm" onclick="S.onboardDone=false;S.authMode=\'login\';render()">' + esc(tv2('logoutBtn')) + '</button></div></div>';
   }
 
-  var navItems = [['home', '🏠', 'الرئيسية'], ['map', '🗺️', 'الخريطة'], ['techs', '👷', 'الفنيون'], ['orders', '📋', 'طلباتي']];
-  if (adult) navItems.push(['guardian', '👨‍👩‍👧', 'ولي الأمر', gBadge]);
-  navItems.push(['account', '👤', 'حسابي']);
+  var navItems = [['home', '🏠', tv2('home')], ['map', '🗺️', tv2('map')], ['techs', '👷', tv2('techs')], ['orders', '📋', tv2('orders')]];
+  if (adult) navItems.push(['guardian', '👨‍👩‍👧', tv2('guardian'), gBadge]);
+  navItems.push(['account', '👤', tv2('account')]);
 
   var nav = '<div class="bnav">' + navItems.map(function (n) {
     return '<button type="button" class="nbtn ' + (S.tab === n[0] ? 'on' : '') + '" onclick="S.tab=\'' + n[0] + '\';render()"><span class="ic">' + n[1] + '</span><span>' + esc(n[2]) + '</span>' + (n[3] ? '<span class="nbadge">' + n[3] + '</span>' : '') + '</button>';
@@ -1260,31 +1346,31 @@ window.renderClient = function () {
   }
 };
 
-// 12) بوابة الفني الكاملة (QR + تغيير الرقم + إخفاء عنوان القاصر + إشعارات ولي الأمر)
+// 14) بوابة الفني الكاملة
 window.v2TechAct = function (oid, act) {
   var o = S.orders.find(function (x) { return x.id === oid; }); if (!o) return;
   if (act === 'accept') {
     o.st = 'accepted'; o.moveDeadline = Date.now() + Number(S.slaCfg.moveSec || 180) * 1000;
-    if (o.isMinorOrder) v2AddVisitNotif(o, '✅ قبول الفني للطلب', 'الفني ' + o.techNm + ' قبل الطلب وسيبدأ التحرك.');
+    if (o.isMinorOrder) v2AddVisitNotif(o, '✅ قبول الفني للطلب', 'الفني ' + o.techNm + ' قبل الطلب.');
   } else if (act === 'move') {
     o.st = 'moving';
-    if (o.isMinorOrder) v2AddVisitNotif(o, '🚗 الفني في الطريق', 'الفني ' + o.techNm + ' تحرك نحو الموقع الآن.');
+    if (o.isMinorOrder) v2AddVisitNotif(o, '🚗 الفني في الطريق', 'الفني ' + o.techNm + ' تحرك نحو الموقع.');
   } else if (act === 'arrived') {
     o.st = 'arrived';
-    o.messages.push({ id: uid('m'), from: 'sys', name: 'نجدة', tx: '📍 وصل الفني للموقع — يرجى التحقق من كود الزيارة OTP', t: tm() });
-    if (o.isMinorOrder) v2AddVisitNotif(o, '📍 وصول الفني للموقع', 'وصل الفني ' + o.techNm + ' وينتظر كود تأكيد الزيارة (OTP).');
+    o.messages.push({ id: uid('m'), from: 'sys', name: 'نجدة', tx: '📍 وصل الفني للموقع — بانتظار كود الزيارة OTP', t: tm() });
+    if (o.isMinorOrder) v2AddVisitNotif(o, '📍 وصول الفني للموقع', 'وصل الفني ' + o.techNm + ' وينتظر كود الزيارة (OTP).');
   } else if (act === 'start') {
     var v = arToEnDigits(($('otp_' + oid) && $('otp_' + oid).value) || '').replace(/\D/g, '');
-    if (v !== String(o.visitOtp || o.pin)) { toast('⛔ كود تأكيد الزيارة (OTP) غير صحيح'); return; }
+    if (v !== String(o.visitOtp || o.pin)) { toast('⛔ كود الزيارة (OTP) غير صحيح'); return; }
     o.st = 'in_progress'; o.visitStartedWithOtp = true;
-    o.messages.push({ id: uid('m'), from: 'sys', name: 'نجدة', tx: '🔐 تم تأكيد كود الزيارة وبدء الخدمة بنجاح', t: tm() });
-    if (o.isMinorOrder) v2AddVisitNotif(o, '🛠️ بدء الخدمة (تم التحقق بالكود)', 'بدأ الفني ' + o.techNm + ' العمل بعد إدخال كود الزيارة.');
+    o.messages.push({ id: uid('m'), from: 'sys', name: 'نجدة', tx: '🔐 تم تأكيد كود الزيارة وبدء الخدمة', t: tm() });
+    if (o.isMinorOrder) v2AddVisitNotif(o, '🛠️ بدء الخدمة', 'بدأ الفني ' + o.techNm + ' العمل بعد إدخال الكود.');
   } else if (act === 'done') {
     o.st = 'done';
     o.messages.push({ id: uid('m'), from: 'sys', name: 'نجدة', tx: '✅ تم إنهاء الخدمة بنجاح', t: tm() });
-    if (o.isMinorOrder) v2AddVisitNotif(o, '🏁 انتهاء الزيارة والخدمة', 'أنهى الفني ' + o.techNm + ' الزيارة وأغلق الطلب بأمان.');
+    if (o.isMinorOrder) v2AddVisitNotif(o, '🏁 انتهاء الزيارة', 'أنهى الفني ' + o.techNm + ' الزيارة بأمان.');
   }
-  saveAll(); syncOrderFirebase(o); render(); toast('✅ تم تحديث حالة الزيارة');
+  saveAll(); syncOrderFirebase(o); render(); toast('✅ تم التحديث');
 };
 
 window.renderTech = function () {
@@ -1299,16 +1385,15 @@ window.renderTech = function () {
       '<div class="main"><div class="card stk ctr" style="padding:22px 14px">' +
         '<div style="font-size:44px">' + (rej ? '⛔' : '⏳') + '</div>' +
         '<strong class="lg">' + (rej ? 'لم تتم الموافقة على الحساب' : 'حسابك قيد مراجعة وموافقة الإدارة') + '</strong>' +
-        '<div class="box-warn xs w100">لا يمكنك الدخول لبوابة الفني أو استقبال أي طلبات إلا بعد موافقة الإدارة من قسم «التوثيق».</div>' +
-        '<div class="xs mut w100">الإيميل: <span class="mono">' + esc(t.email || '—') + '</span> • الرقم القومي: <span class="mono">' + esc(t.nid || '—') + '</span></div>' +
-        '<button type="button" class="btn btn-cyan w100" onclick="pullFromFirebase(false);loadAll();render();toast(\'تم فحص حالة الموافقة\')">🔄 تحديث حالة الموافقة</button>' +
+        '<div class="box-warn xs w100">لا يمكنك الدخول إلا بعد موافقة الإدارة من قسم «التوثيق».</div>' +
+        '<button type="button" class="btn btn-cyan w100" onclick="pullFromFirebase(false);loadAll();render();toast(\'تم فحص الحالة\')">🔄 تحديث الحالة</button>' +
       '</div></div>';
     return;
   }
 
   var myOrds = S.orders.filter(function (o) { return o.techId === t.id; });
-  $('view').innerHTML = '<div class="hdr"><div class="b">👷 ' + esc(t.nm) + '</div><div class="row"><button type="button" class="btn btn-cyan btn-sm" onclick="v2OpenTechQr(\'' + jsArg(t.id) + '\',\'\')">🪪 هويتي QR</button><button type="button" class="btn btn-soft btn-sm" onclick="S.onboardDone=false;S.authMode=\'login\';render()">خروج</button></div></div><div class="main">' +
-    '<div class="hero stk"><div class="btw"><div><div class="b lg">' + esc(t.nm) + '</div><div class="xs" style="color:#b6c7dc">' + esc(t.area) + ' • <span class="mono">' + esc(t.techCode) + '</span></div></div><span class="pill ok">معتمد ✓</span></div>' +
+  $('view').innerHTML = '<div class="hdr"><div class="b">👷 ' + esc(t.nm) + '</div><div class="row"><button type="button" class="btn btn-cyan btn-sm" onclick="v2OpenTechQr(\'' + jsArg(t.id) + '\',\'\')">🪪 QR</button><button type="button" class="btn btn-soft btn-sm" onclick="S.onboardDone=false;S.authMode=\'login\';render()">خروج</button></div></div><div class="main">' +
+    '<div class="hero stk"><div class="btw"><div><div class="b lg">' + esc(t.nm) + '</div><div class="xs" style="color:#b6c7dc">' + esc(t.area) + ' • <span class="mono">' + esc(t.techCode) + '</span></div></div><span class="pill ok">✓</span></div>' +
     '<div class="g3">' +
       '<button type="button" class="btn ' + (t.available === false ? 'btn-red' : 'btn-ok') + ' btn-sm" onclick="v2ToggleTechAvail(\'' + jsArg(t.id) + '\')">' + (t.available === false ? '🔴 مشغول' : '🟢 متاح') + '</button>' +
       '<button type="button" class="btn btn-cyan btn-sm" onclick="v2UpdateTechGps(\'' + jsArg(t.id) + '\')">📍 GPS</button>' +
@@ -1316,21 +1401,20 @@ window.renderTech = function () {
     '</div></div>' +
     (myOrds.length ? myOrds.map(function (o) {
       var maskAddr = o.isMinorOrder && !o.guardianApproved;
-      var shownAddr = maskAddr ? ('🔒 منطقة ' + (o.area || 'الإسكندرية') + ' — العنوان التفصيلي محمي لحين موافقة ولي الأمر') : o.ad;
+      var shownAddr = maskAddr ? ('🔒 منطقة ' + (o.area || 'الإسكندرية') + ' — محمي لحين موافقة ولي الأمر') : o.ad;
       return '<div class="card stk"><div class="btw"><strong>#' + esc(o.id) + ' • ' + esc(o.svcNm) + '</strong><span class="pill ' + (STATUS_CLS[o.st] || '') + '">' + esc(STATUS_AR[o.st] || o.st) + '</span></div>' +
-        (o.isMinorOrder ? '<div class="minor-bar xs">🛡️ طلب قاصر محمي — يتطلب إدخال كود تأكيد الزيارة (OTP) من ولي الأمر عند الوصول لبدء الخدمة.</div>' : '') +
         '<div class="xs mut">' + esc(o.clNm) + ' • 📍 ' + esc(shownAddr) + '</div>' +
-        (o.st === 'pending_accept' ? '<button type="button" class="btn btn-ok btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'accept\')">✅ قبول الطلب</button>' : '') +
-        (o.st === 'accepted' ? '<button type="button" class="btn btn-pri btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'move\')">🚗 أنا في الطريق</button>' : '') +
-        (o.st === 'moving' ? '<button type="button" class="btn btn-cyan btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'arrived\')">📍 وصلت للموقع</button>' : '') +
-        (o.st === 'arrived' ? '<div class="row"><input id="otp_' + esc(o.id) + '" class="inp mono" maxlength="4" inputmode="numeric" placeholder="كود تأكيد الزيارة (OTP)"><button type="button" class="btn btn-ok btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'start\')">🔐 بدء الخدمة</button></div>' : '') +
-        (o.st === 'in_progress' ? '<button type="button" class="btn btn-ok btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'done\')">🏁 إنهاء الخدمة بنجاح</button>' : '') +
-        '<div class="g2"><button type="button" class="btn btn-soft btn-sm" onclick="openOrdChat(\'' + jsArg(o.id) + '\',\'tech\')">💬 رسائل</button>' +
-        (!maskAddr ? '<a class="btn btn-ok btn-sm" href="tel:' + esc(cleanPhone(o.clPh)) + '">📞 اتصال</a>' : '<span class="xs mut ctr">🔒 بانتظار ولي الأمر</span>') + '</div></div>';
+        (o.st === 'pending_accept' ? '<button type="button" class="btn btn-ok btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'accept\')">✅ قبول</button>' : '') +
+        (o.st === 'accepted' ? '<button type="button" class="btn btn-pri btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'move\')">🚗 في الطريق</button>' : '') +
+        (o.st === 'moving' ? '<button type="button" class="btn btn-cyan btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'arrived\')">📍 وصلت</button>' : '') +
+        (o.st === 'arrived' ? '<div class="row"><input id="otp_' + esc(o.id) + '" class="inp mono" maxlength="4" inputmode="numeric" placeholder="OTP"><button type="button" class="btn btn-ok btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'start\')">🔐 بدء</button></div>' : '') +
+        (o.st === 'in_progress' ? '<button type="button" class="btn btn-ok btn-sm" onclick="v2TechAct(\'' + jsArg(o.id) + '\',\'done\')">🏁 إنهاء</button>' : '') +
+        '<div class="g2"><button type="button" class="btn btn-soft btn-sm" onclick="openOrdChat(\'' + jsArg(o.id) + '\',\'tech\')">💬</button>' +
+        (!maskAddr ? '<a class="btn btn-ok btn-sm" href="tel:' + esc(cleanPhone(o.clPh)) + '">📞</a>' : '<span class="xs mut ctr">🔒</span>') + '</div></div>';
     }).join('') : '<div class="card ctr xs mut">لا توجد طلبات مسندة لك حالياً.</div>') + '</div>';
 };
 
-// 13) لوحة الإدارة (تبويب GIS التنبؤ والموثوقية + إعدادات Firebase Auth)
+// 15) لوحة الإدارة (تبويب GIS + بيانات العرض الجامعي + Firebase Auth)
 var _origRenderAdminV2 = window.renderAdmin;
 window.renderAdmin = function () {
   if (!S.adminUnlocked) { S.onboardDone = false; S.obRole = 'admin'; renderOnboarding(); return; }
@@ -1360,11 +1444,18 @@ window.renderAdmin = function () {
   }
   if (S.adminTab === 'settings') {
     var mainEl = document.querySelector('#view .main');
+    if (mainEl && !$('v3DemoCard')) {
+      var dCard = document.createElement('div');
+      dCard.id = 'v3DemoCard'; dCard.className = 'card stk';
+      dCard.innerHTML = '<strong class="sm">🎓 تجهيز بيانات العرض الجامعي (Demo Mode)</strong>' +
+        '<div class="xs mut">يضيف 5 فنيين معتمدين بأكواد QR في مناطق الإسكندرية (سموحة، سيدي جابر، ميامي، سان ستيفانو، أبيس) لتجربة الـ ETA ومسار OSRM فوراً.</div>' +
+        '<div class="g2"><button type="button" class="btn btn-ok btn-sm" onclick="v2LoadDemoData()">✨ تعبئة فنيين للعرض</button><button type="button" class="btn btn-red btn-sm" onclick="v2ClearDemoData()">🗑️ مسح التجريبي</button></div>';
+      mainEl.insertBefore(dCard, mainEl.firstChild);
+    }
     if (mainEl && !$('v2FbAuthCard')) {
       var card = document.createElement('div');
       card.id = 'v2FbAuthCard'; card.className = 'card stk';
-      card.innerHTML = '<strong class="sm">🔐 Firebase Auth (تفعيل Google / Facebook / Microsoft الحقيقي — اختياري)</strong>' +
-        '<div class="xs mut">حالياً الوضع الهجين يعمل فوراً للعرض؛ وعند إدخال مفاتيح Firebase Auth هنا يرتبط التطبيق بها مباشرة.</div>' +
+      card.innerHTML = '<strong class="sm">🔐 Firebase Auth (Google / Facebook / Microsoft — اختياري)</strong>' +
         '<input id="fbaKey" class="inp mono" value="' + esc(S.fbAuthCfg.apiKey) + '" placeholder="Firebase Web API Key">' +
         '<input id="fbaDom" class="inp mono" value="' + esc(S.fbAuthCfg.authDomain) + '" placeholder="your-app.firebaseapp.com">' +
         '<input id="fbaPrj" class="inp mono" value="' + esc(S.fbAuthCfg.projectId) + '" placeholder="Firebase Project ID">' +
