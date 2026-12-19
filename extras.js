@@ -62,6 +62,26 @@ var TX = {
   account: { ar: 'حسابي', en: 'Account', fr: 'Compte', de: 'Konto', es: 'Cuenta', it: 'Account', tr: 'Hesap', ru: 'Аккаунт' },
   cs:      { ar: 'مساعد نجدة AI', en: 'NAGDA AI', fr: 'NAGDA IA', de: 'NAGDA KI', es: 'NAGDA IA', it: 'NAGDA AI', tr: 'NAGDA AI', ru: 'NAGDA ИИ' }
 };
+var I18N_EXTRA = {
+  tagline:       { ar: 'طوارئ الإسكندرية 24/7 • GIS + GPS + Gemini AI', en: 'Alexandria 24/7 Emergency • GIS + GPS + Gemini AI', fr: 'Urgences Alexandrie 24/7 • GIS + GPS + IA', de: 'Alexandria 24/7 Notdienst • GIS + GPS + KI', es: 'Emergencias Alejandría 24/7 • GIS + GPS + IA', it: 'Emergenze Alessandria 24/7 • GIS + GPS + IA', tr: 'İskenderiye 24/7 Acil • GIS + GPS + AI', ru: 'Экстренная помощь Александрия 24/7' },
+  roleClient:    { ar: 'عميل / ولي أمر (21+)', en: 'Client / Guardian (21+)', fr: 'Client / Tuteur (21+)', de: 'Kunde / Vormund (21+)', es: 'Cliente / Tutor (21+)', it: 'Cliente / Tutore (21+)', tr: 'Müşteri / Veli (21+)', ru: 'Клиент / Опекун (21+)' },
+  roleClientSub: { ar: 'طلب فني طوارئ + Gemini AI + خرائط دقيقة', en: 'Emergency tech + Gemini AI + live maps', fr: 'Technicien urgence + IA + cartes', de: 'Notdienst + KI + Karten', es: 'Técnico urgencia + IA + mapas', it: 'Tecnico urgenze + IA + mappe', tr: 'Acil usta + AI + harita', ru: 'Вызов мастера + ИИ + карты' },
+  roleTech:      { ar: 'فني معتمد', en: 'Verified Technician', fr: 'Technicien vérifié', de: 'Geprüfter Techniker', es: 'Técnico verificado', it: 'Tecnico verificato', tr: 'Onaylı Usta', ru: 'Мастер' },
+  roleTechSub:   { ar: 'صورة البطاقة وش وضهر + سيلفي الوجه + موافقة الإدارة', en: 'ID front/back + face selfie + admin approval', fr: 'CNI recto/verso + selfie + validation', de: 'Ausweis + Selfie + Freigabe', es: 'DNI + selfie + aprobación', it: 'Documento + selfie + approvazione', tr: 'Kimlik + selfie + onay', ru: 'Документы + селфи + одобрение' },
+  roleAdmin:     { ar: 'خدمة العملاء والإدارة (خاص)', en: 'Support & Admin (Private)', fr: 'Support & Admin (Privé)', de: 'Support & Admin (Privat)', es: 'Soporte y Admin (Privado)', it: 'Supporto e Admin (Privato)', tr: 'Destek ve Admin (Özel)', ru: 'Поддержка и Админ' },
+  roleAdminSub:  { ar: 'لوحة عمليات مقفولة برمز PIN', en: 'PIN-locked operations console', fr: 'Console protégée par PIN', de: 'PIN-geschützte Konsole', es: 'Panel protegido con PIN', it: 'Console protetta da PIN', tr: 'PIN korumalı panel', ru: 'Панель с PIN-кодом' },
+  regClient:     { ar: 'تسجيل عميل جديد', en: 'New Client Registration', fr: 'Inscription Client', de: 'Kundenregistrierung', es: 'Registro de Cliente', it: 'Registrazione Cliente', tr: 'Yeni Müşteri Kaydı', ru: 'Регистрация клиента' },
+  regTech:       { ar: 'تسجيل فني جديد (يبدأ قيد موافقة الإدارة)', en: 'New Tech Registration (Pending Approval)', fr: 'Inscription Technicien', de: 'Technikerregistrierung', es: 'Registro de Técnico', it: 'Registrazione Tecnico', tr: 'Yeni Usta Kaydı', ru: 'Регистрация мастера' },
+  gpsBtn:        { ar: '⚡ تحديد موقعي بالـ GPS الآن', en: '⚡ Detect My GPS Now', fr: '⚡ Détecter mon GPS', de: '⚡ GPS jetzt ermitteln', es: '⚡ Detectar GPS ahora', it: '⚡ Rileva GPS ora', tr: '⚡ GPS Konumumu Bul', ru: '⚡ Определить GPS' },
+  confirmReg:    { ar: '✅ تأكيد التسجيل', en: '✅ Confirm Registration', fr: '✅ Confirmer', de: '✅ Bestätigen', es: '✅ Confirmar', it: '✅ Conferma', tr: '✅ Kaydı Onayla', ru: '✅ Подтвердить' },
+  restoreAcc:    { ar: '🔄 استعادة حساب بكود NGDA1', en: '🔄 Restore with NGDA1 Code', fr: '🔄 Restaurer NGDA1', de: '🔄 Mit NGDA1 wiederherstellen', es: '🔄 Restaurar NGDA1', it: '🔄 Ripristina NGDA1', tr: '🔄 NGDA1 ile Geri Yükle', ru: '🔄 Восстановить NGDA1' },
+  installApp:    { ar: '📲 تثبيت التطبيق', en: '📲 Install App', fr: '📲 Installer', de: '📲 Installieren', es: '📲 Instalar', it: '📲 Installa', tr: '📲 Uygulamayı Yükle', ru: '📲 Установить' },
+  aboutApp:      { ar: 'ℹ️ عن التطبيق', en: 'ℹ️ About App', fr: 'ℹ️ À propos', de: 'ℹ️ Über die App', es: 'ℹ️ Acerca de', it: 'ℹ️ Info app', tr: 'ℹ️ Hakkında', ru: 'ℹ️ О приложении' }
+};
+function trE(k) {
+  var row = I18N_EXTRA[k]; if (!row) return k;
+  return row[S.lang] || row.en || row.ar;
+}
 function tX(k) {
   var row = TX[k]; if (!row) return k;
   return row[S.lang] || row.en || row.ar;
@@ -94,14 +114,14 @@ function logoSvgFallback(sz, bare) {
     '<circle cx="60" cy="56" r="14" fill="none" stroke="#ff8f00" stroke-width="1.4" opacity=".48"/>' +
     '<path d="M19 75 C16 59 29 36 43 40 C51 42 55 50 60 56 C65 62 71 71 81 67 C92 63 105 40 99 28" fill="none" stroke="url(#' + p + 'o)" stroke-width="9.5" stroke-linecap="round"/>' +
     '<path d="M89.5 57.5 L92.3 52.8 L91.8 50.2 L96.4 48.2 L93.2 46.8 L96.2 42" fill="none" stroke="#fff8c5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<circle cx="60" cy="56" r="15" fill="url(#' + p + 'g)"/><circle cx="60" cy="56" r="4.2" fill="#fffde7"/></svg>';
-}
-window.onLogoImgErr = function (imgEl, sz, bare) {
-  if (!imgEl || !imgEl.parentNode) return;
-  imgEl.onerror = null;
-  var tmp = document.createElement('span');
-  tmp.innerHTML = logoSvgFallback(sz, bare);
-  imgEl.parentNode.replaceChild(tmp.firstChild, imgEl);
+window.logoSvg = function (sz, bare, fullWidth) {
+  sz = sz || 40;
+  var rad = fullWidth ? 16 : (bare ? Math.round(sz * 0.18) : Math.round(sz * 0.24));
+  var brd = bare ? 'box-shadow:0 12px 32px rgba(0,0,0,.55)' : 'border:1px solid rgba(0,229,255,.42)';
+  var sizing = fullWidth
+    ? 'width:100%;max-height:190px;height:auto;object-fit:cover;'
+    : 'width:' + sz + 'px;height:' + sz + 'px;object-fit:cover;flex-shrink:0;';
+  return '<img src="./logo.png" alt="نجدة NAGDA" style="' + sizing + 'border-radius:' + rad + 'px;' + brd + ';display:block" onerror="onLogoImgErr(this,' + sz + ',' + (bare ? 'true' : 'false') + ')">';
 };
 window.logoSvg = function (sz, bare) {
   sz = sz || 40;
@@ -774,11 +794,11 @@ window.regTech = function () {
 window.renderOnboarding = function () {
   var r = S.obRole || 'client';
   var h = '<div class="stk" style="padding:14px 12px 30px">' +
-    '<div class="hero ctr stk">' + logoSvg(98, true) + '<div class="xl b">نجدة — NAGDA</div><div class="xs" style="color:#9fb0c7">طوارئ الإسكندرية 24/7 • GIS + GPS + Gemini AI</div></div>' +
+    '<div class="hero ctr stk" style="padding:12px">' + logoSvg(140, true, true) + '<div class="xl b">نجدة — NAGDA</div><div class="xs" style="color:#9fb0c7">' + esc(trE('tagline')) + '</div></div>' +
     '<div class="stk">' +
-      '<button class="role-card ' + (r === 'client' ? 'on' : '') + '" onclick="S.obRole=\'client\';render()"><div class="sv-ic">👤</div><div><div class="b">عميل / ولي أمر (21+)</div><div class="xs mut">طلب فني طوارئ + Gemini AI + خرائط دقيقة</div></div></button>' +
-      '<button class="role-card ' + (r === 'tech' ? 'on' : '') + '" onclick="S.obRole=\'tech\';render()"><div class="sv-ic">👷</div><div><div class="b">فني معتمد</div><div class="xs mut">صورة البطاقة وش وضهر + سيلفي الوجه + موافقة الإدارة</div></div></button>' +
-      '<button class="role-card ' + (r === 'admin' ? 'on' : '') + '" onclick="S.obRole=\'admin\';render()"><div class="sv-ic">🔐</div><div><div class="b">خدمة العملاء والإدارة (خاص)</div><div class="xs mut">لوحة عمليات مقفولة برمز PIN</div></div></button>' +
+      '<button class="role-card ' + (r === 'client' ? 'on' : '') + '" onclick="S.obRole=\'client\';render()"><div class="sv-ic">👤</div><div><div class="b">' + esc(trE('roleClient')) + '</div><div class="xs mut">' + esc(trE('roleClientSub')) + '</div></div></button>' +
+      '<button class="role-card ' + (r === 'tech' ? 'on' : '') + '" onclick="S.obRole=\'tech\';render()"><div class="sv-ic">👷</div><div><div class="b">' + esc(trE('roleTech')) + '</div><div class="xs mut">' + esc(trE('roleTechSub')) + '</div></div></button>' +
+      '<button class="role-card ' + (r === 'admin' ? 'on' : '') + '" onclick="S.obRole=\'admin\';render()"><div class="sv-ic">🔐</div><div><div class="b">' + esc(trE('roleAdmin')) + '</div><div class="xs mut">' + esc(trE('roleAdminSub')) + '</div></div></button>' +
     '</div>';
 
   if (r === 'admin') {
@@ -786,7 +806,7 @@ window.renderOnboarding = function () {
       ? '<div class="card stk"><strong class="sm">إعداد حساب الإدارة (مرة واحدة)</strong><input id="adNm" class="inp" placeholder="اسم الإدارة (مثلاً: رحمه)"><input id="adP1" class="inp mono" type="password" inputmode="numeric" placeholder="PIN (4-8 أرقام)"><input id="adP2" class="inp mono" type="password" inputmode="numeric" placeholder="تأكيد الـ PIN"><button class="btn btn-pri" onclick="setupAdmin()">إنشاء وقفل الحساب</button></div>'
       : '<div class="card stk"><strong class="sm">دخول لوحة الإدارة</strong><input id="adPin" class="inp mono ctr" type="password" inputmode="numeric" placeholder="أدخلي الـ PIN" onkeydown="if(event.key===\'Enter\')loginAdmin()"><button class="btn btn-pri" onclick="loginAdmin()">دخول</button></div>';
   } else {
-    h += '<div class="card stk"><strong class="sm">' + (r === 'tech' ? '👷 تسجيل فني جديد (يبدأ قيد موافقة الإدارة)' : '👤 تسجيل عميل جديد') + '</strong>' +
+    h += '<div class="card stk"><strong class="sm">' + esc(r === 'tech' ? trE('regTech') : trE('regClient')) + '</strong>' +
       '<input id="obNm" class="inp" placeholder="الاسم الكامل الرباعي *">' +
       '<div class="g2"><input id="obPh" class="inp mono" inputmode="tel" placeholder="رقم الهاتف *"><input id="obDob" class="inp" type="date"></div>' +
       (r === 'tech'
@@ -800,14 +820,14 @@ window.renderOnboarding = function () {
           '</div></div>' +
           '<div class="box-warn xs">⏳ لن يتم فتح بوابة الفني أو إظهار أي طلبات إلا بعد مراجعة صورك وموافقة الإدارة.</div>'
         : '') +
-      '<button type="button" class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;$(\'obArea\').value=g.area;if(_maps.obMap)_maps.obMap.setPin(g.lat,g.lng,true);updateObPreview();},function(geo){if(geo.street&&$(\'obSt\'))$(\'obSt\').value=geo.street;if(geo.bldgNo&&$(\'obNo\'))$(\'obNo\').value=geo.bldgNo;updateObPreview();})">⚡ تحديد موقعي بالـ GPS الآن</button>' +
+      '<button type="button" class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;$(\'obArea\').value=g.area;if(_maps.obMap)_maps.obMap.setPin(g.lat,g.lng,true);updateObPreview();},function(geo){if(geo.street&&$(\'obSt\'))$(\'obSt\').value=geo.street;if(geo.bldgNo&&$(\'obNo\'))$(\'obNo\').value=geo.bldgNo;updateObPreview();})">' + esc(trE('gpsBtn')) + '</button>' +
       '<div id="obMap" class="map-wrap" style="height:185px"></div>' +
       '<div class="g2"><label class="xs">نوع الموقع<select id="obType" class="inp" onchange="onObBldgTypeChange()">' + BLDG_TYPES.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '</select></label>' +
       '<label class="xs">اسم المنطقة<select id="obArea" class="inp" onchange="var a=ALEX_AREAS.find(function(x){return x.nm===this.value;}.bind(this));if(a){S.gps.lat=a.lat;S.gps.lng=a.lng;if(_maps.obMap)_maps.obMap.setPin(a.lat,a.lng,true);}updateObPreview()">' + ALEX_AREAS.map(function (a) { return '<option value="' + esc(a.nm) + '">' + esc(a.nm) + '</option>'; }).join('') + '</select></label></div>' +
       '<div id="obDynBldg" class="stk">' + renderDynamicBldgFields('ob', 'عمارة سكنية', {}, 'updateObPreview()') + '</div>' +
       '<div id="obAddrPreview" class="box-pri xs">📍 العنوان المقروء: ' + esc(formatShortAddr(S.gps)) + '</div>' +
-      '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'regTech()' : 'regClient()') + '">✅ تأكيد التسجيل</button>' +
-      (r === 'client' ? '<button type="button" class="btn btn-soft btn-sm w100" onclick="openRestoreModal()">🔄 استعادة حساب بكود NGDA1</button>' : '') +
+      '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'regTech()' : 'regClient()') + '">' + esc(trE('confirmReg')) + '</button>' +
+      (r === 'client' ? '<button type="button" class="btn btn-soft btn-sm w100" onclick="openRestoreModal()">' + esc(trE('restoreAcc')) + '</button>' : '') +
     '</div>';
 
     if (r === 'tech' && S.techs.length) {
@@ -816,7 +836,7 @@ window.renderOnboarding = function () {
       }).join('') + '</div>';
     }
   }
-  h += '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">📲 تثبيت التطبيق</button><button class="btn btn-soft btn-sm" onclick="openAboutModal()">ℹ️ عن التطبيق</button></div>' +
+  h += '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">' + esc(trE('installApp')) + '</button><button class="btn btn-soft btn-sm" onclick="openAboutModal()">' + esc(trE('aboutApp')) + '</button></div>' +
     '<div class="card row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' + Object.keys(LANGS_8).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + LANGS_8[k].nm + '</option>'; }).join('') + '</select><button class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>';
 
   $('view').innerHTML = h;
