@@ -1,22 +1,36 @@
 'use strict';
 
 /* ============================================================================
- * NAGDA (نجدة) — extras.js
- * الملف التكميلي الشامل لمشروع نجدة (يُضاف مباشرة بعد app.js داخل index.html)
- * ----------------------------------------------------------------------------
- * يضيف دون تعديل الملفات السابقة:
- *  1) شعار نجدة الرسمي (logo.png) مطابق لصورتك مع بديل SVG عالي الدقة تلقائياً
- *  2) إلزام الفني بتصوير وجه البطاقة + ظهر البطاقة + صورة موبايل للوجه (سيلفي capture="user")
- *  3) تكامل Gemini AI الحقيقي داخل شات العميل (نص + تحليل صور الأعطال + صوت)
- *  4) نظام ولي الأمر الموثّق (21+) برقمي المطابقة + PIN + سقف الإنفاق + قفل 3 محاولات
- *  5) محرك الـ SLA بالوقت الحقيقي (Deadline) + التحويل التلقائي + الإيقاف المؤقت للفني المتأخر
- *  6) التقييمات التفصيلية (4 معايير) + المفضلة + التجنب التلقائي + البحث والفرز
- *  7) 8 لغات واجهة + طرق الدفع + كود NGDA1 + بيانات المطوّرة + لوحة الإدارة الكاملة (7 تبويبات)
+ * NAGDA (نجدة) — extras.js (النسخة الكاملة والمصحّحة 100%)
  * ============================================================================ */
 
 (function () {
 
-/* ==================== 1) تهيئة الحقول الإضافية في الحالة العامة ==================== */
+/* ==================== 1) دمج كل أماكن الإسكندرية وجامعة الإسكندرية الأهلية ==================== */
+var EXTRA_ALEX_PLACES = [
+  { nm: 'جامعة الإسكندرية الأهلية (أبيس)', lat: 31.2145, lng: 29.9768 },
+  { nm: 'صيدلية د. سيادة رضا (أبو قير)', lat: 31.2448, lng: 29.9698 },
+  { nm: 'مستشفى الجهاز الهضمي والكبد (أبو قير)', lat: 31.2452, lng: 29.9706 },
+  { nm: 'سموحة الجديدة / أبيس', lat: 31.2145, lng: 29.9768 },
+  { nm: 'حجر النواتية', lat: 31.2150, lng: 29.9680 },
+  { nm: 'الظاهرية', lat: 31.2260, lng: 29.9620 },
+  { nm: 'أرض الفلكي', lat: 31.2560, lng: 30.0080 },
+  { nm: 'خالد بن الوليد', lat: 31.2640, lng: 29.9935 },
+  { nm: 'طوسون', lat: 31.3040, lng: 30.0490 },
+  { nm: 'رأس التين', lat: 31.2065, lng: 29.8785 },
+  { nm: 'الجمرك', lat: 31.2020, lng: 29.8850 },
+  { nm: 'الكيلو 21', lat: 31.0720, lng: 29.7250 },
+  { nm: 'برج العرب القديمة', lat: 30.9160, lng: 29.5380 }
+];
+if (typeof ALEX_AREAS !== 'undefined' && Array.isArray(ALEX_AREAS)) {
+  var _seenA = {};
+  ALEX_AREAS.forEach(function (a) { _seenA[a.nm] = true; });
+  EXTRA_ALEX_PLACES.forEach(function (p) {
+    if (!_seenA[p.nm]) { ALEX_AREAS.push(p); _seenA[p.nm] = true; }
+  });
+}
+
+/* ==================== 2) تهيئة الحقول الإضافية في الحالة العامة ==================== */
 function ensureExtraState() {
   if (!S.lang) S.lang = 'ar';
   if (!Array.isArray(S.avoided)) S.avoided = [];
@@ -34,7 +48,6 @@ function ensureExtraState() {
   if (!S.orderDraft.pay) S.orderDraft.pay = 'cash';
 }
 
-/* لفّ دالة loadAll الأصلية لضمان عدم فقدان الحقول الإضافية بعد أي تحميل */
 var _origLoadAll = window.loadAll;
 window.loadAll = function () {
   if (_origLoadAll) _origLoadAll();
@@ -42,7 +55,7 @@ window.loadAll = function () {
 };
 ensureExtraState();
 
-/* ==================== 2) اللغات الـ 8 والترجمة السريعة ==================== */
+/* ==================== 3) اللغات الـ 8 ونظام الترجمة الشامل ==================== */
 var LANGS_8 = {
   ar: { dir: 'rtl', nm: 'العربية' },
   en: { dir: 'ltr', nm: 'English' },
@@ -53,16 +66,15 @@ var LANGS_8 = {
   tr: { dir: 'ltr', nm: 'Türkçe' },
   ru: { dir: 'ltr', nm: 'Русский' }
 };
-var TX = {
-  home:    { ar: 'الرئيسية', en: 'Home', fr: 'Accueil', de: 'Start', es: 'Inicio', it: 'Home', tr: 'Ana Sayfa', ru: 'Главная' },
-  map:     { ar: 'الخريطة', en: 'Map', fr: 'Carte', de: 'Karte', es: 'Mapa', it: 'Mappa', tr: 'Harita', ru: 'Карта' },
-  techs:   { ar: 'الفنيون', en: 'Techs', fr: 'Techs', de: 'Tech', es: 'Técnicos', it: 'Tecnici', tr: 'Ustalar', ru: 'Мастера' },
-  orders:  { ar: 'طلباتي', en: 'Orders', fr: 'Ordres', de: 'Aufträge', es: 'Pedidos', it: 'Ordini', tr: 'Sipariş', ru: 'Заказы' },
-  guard:   { ar: 'ولي الأمر', en: 'Guardian', fr: 'Tuteur', de: 'Vormund', es: 'Tutor', it: 'Tutore', tr: 'Veli', ru: 'Опекун' },
-  account: { ar: 'حسابي', en: 'Account', fr: 'Compte', de: 'Konto', es: 'Cuenta', it: 'Account', tr: 'Hesap', ru: 'Аккаунт' },
-  cs:      { ar: 'مساعد نجدة AI', en: 'NAGDA AI', fr: 'NAGDA IA', de: 'NAGDA KI', es: 'NAGDA IA', it: 'NAGDA AI', tr: 'NAGDA AI', ru: 'NAGDA ИИ' }
-};
-var I18N_EXTRA = {
+
+var I18N_ALL = {
+  home:          { ar: 'الرئيسية', en: 'Home', fr: 'Accueil', de: 'Start', es: 'Inicio', it: 'Home', tr: 'Ana Sayfa', ru: 'Главная' },
+  map:           { ar: 'الخريطة', en: 'Map', fr: 'Carte', de: 'Karte', es: 'Mapa', it: 'Mappa', tr: 'Harita', ru: 'Карта' },
+  techs:         { ar: 'الفنيون', en: 'Techs', fr: 'Techs', de: 'Tech', es: 'Técnicos', it: 'Tecnici', tr: 'Ustalar', ru: 'Мастера' },
+  orders:        { ar: 'طلباتي', en: 'Orders', fr: 'Ordres', de: 'Aufträge', es: 'Pedidos', it: 'Ordini', tr: 'Sipariş', ru: 'Заказы' },
+  guard:         { ar: 'ولي الأمر', en: 'Guardian', fr: 'Tuteur', de: 'Vormund', es: 'Tutor', it: 'Tutore', tr: 'Veli', ru: 'Опекун' },
+  account:       { ar: 'حسابي', en: 'Account', fr: 'Compte', de: 'Konto', es: 'Cuenta', it: 'Account', tr: 'Hesap', ru: 'Аккаунт' },
+  cs:            { ar: 'مساعد نجدة AI', en: 'NAGDA AI', fr: 'NAGDA IA', de: 'NAGDA KI', es: 'NAGDA IA', it: 'NAGDA AI', tr: 'NAGDA AI', ru: 'NAGDA ИИ' },
   tagline:       { ar: 'طوارئ الإسكندرية 24/7 • GIS + GPS + Gemini AI', en: 'Alexandria 24/7 Emergency • GIS + GPS + Gemini AI', fr: 'Urgences Alexandrie 24/7 • GIS + GPS + IA', de: 'Alexandria 24/7 Notdienst • GIS + GPS + KI', es: 'Emergencias Alejandría 24/7 • GIS + GPS + IA', it: 'Emergenze Alessandria 24/7 • GIS + GPS + IA', tr: 'İskenderiye 24/7 Acil • GIS + GPS + AI', ru: 'Экстренная помощь Александрия 24/7' },
   roleClient:    { ar: 'عميل / ولي أمر (21+)', en: 'Client / Guardian (21+)', fr: 'Client / Tuteur (21+)', de: 'Kunde / Vormund (21+)', es: 'Cliente / Tutor (21+)', it: 'Cliente / Tutore (21+)', tr: 'Müşteri / Veli (21+)', ru: 'Клиент / Опекун (21+)' },
   roleClientSub: { ar: 'طلب فني طوارئ + Gemini AI + خرائط دقيقة', en: 'Emergency tech + Gemini AI + live maps', fr: 'Technicien urgence + IA + cartes', de: 'Notdienst + KI + Karten', es: 'Técnico urgencia + IA + mapas', it: 'Tecnico urgenze + IA + mappe', tr: 'Acil usta + AI + harita', ru: 'Вызов мастера + ИИ + карты' },
@@ -70,21 +82,40 @@ var I18N_EXTRA = {
   roleTechSub:   { ar: 'صورة البطاقة وش وضهر + سيلفي الوجه + موافقة الإدارة', en: 'ID front/back + face selfie + admin approval', fr: 'CNI recto/verso + selfie + validation', de: 'Ausweis + Selfie + Freigabe', es: 'DNI + selfie + aprobación', it: 'Documento + selfie + approvazione', tr: 'Kimlik + selfie + onay', ru: 'Документы + селфи + одобрение' },
   roleAdmin:     { ar: 'خدمة العملاء والإدارة (خاص)', en: 'Support & Admin (Private)', fr: 'Support & Admin (Privé)', de: 'Support & Admin (Privat)', es: 'Soporte y Admin (Privado)', it: 'Supporto e Admin (Privato)', tr: 'Destek ve Admin (Özel)', ru: 'Поддержка и Админ' },
   roleAdminSub:  { ar: 'لوحة عمليات مقفولة برمز PIN', en: 'PIN-locked operations console', fr: 'Console protégée par PIN', de: 'PIN-geschützte Konsole', es: 'Panel protegido con PIN', it: 'Console protetta da PIN', tr: 'PIN korumalı panel', ru: 'Панель с PIN-кодом' },
-  regClient:     { ar: 'تسجيل عميل جديد', en: 'New Client Registration', fr: 'Inscription Client', de: 'Kundenregistrierung', es: 'Registro de Cliente', it: 'Registrazione Cliente', tr: 'Yeni Müşteri Kaydı', ru: 'Регистрация клиента' },
-  regTech:       { ar: 'تسجيل فني جديد (يبدأ قيد موافقة الإدارة)', en: 'New Tech Registration (Pending Approval)', fr: 'Inscription Technicien', de: 'Technikerregistrierung', es: 'Registro de Técnico', it: 'Registrazione Tecnico', tr: 'Yeni Usta Kaydı', ru: 'Регистрация мастера' },
+  regClient:     { ar: '👤 تسجيل عميل جديد', en: '👤 New Client Registration', fr: '👤 Inscription Client', de: '👤 Kundenregistrierung', es: '👤 Registro de Cliente', it: '👤 Registrazione Cliente', tr: '👤 Yeni Müşteri Kaydı', ru: '👤 Регистрация клиента' },
+  regTech:       { ar: '👷 تسجيل فني جديد (يبدأ قيد موافقة الإدارة)', en: '👷 New Technician (Pending Admin Approval)', fr: '👷 Inscription Technicien', de: '👷 Technikerregistrierung', es: '👷 Registro de Técnico', it: '👷 Registrazione Tecnico', tr: '👷 Yeni Usta Kaydı', ru: '👷 Регистрация мастера' },
+  fullNamePh:    { ar: 'الاسم الكامل الرباعي *', en: 'Full Name (4 parts) *', fr: 'Nom complet *', de: 'Vollständiger Name *', es: 'Nombre completo *', it: 'Nome completo *', tr: 'Ad Soyad *', ru: 'Полное имя *' },
+  phonePh:       { ar: 'رقم الهاتف *', en: 'Phone Number *', fr: 'Téléphone *', de: 'Telefonnummer *', es: 'Teléfono *', it: 'Telefono *', tr: 'Telefon *', ru: 'Телефон *' },
   gpsBtn:        { ar: '⚡ تحديد موقعي بالـ GPS الآن', en: '⚡ Detect My GPS Now', fr: '⚡ Détecter mon GPS', de: '⚡ GPS jetzt ermitteln', es: '⚡ Detectar GPS ahora', it: '⚡ Rileva GPS ora', tr: '⚡ GPS Konumumu Bul', ru: '⚡ Определить GPS' },
+  bldgTypeLbl:   { ar: 'نوع الموقع', en: 'Location Type', fr: 'Type de lieu', de: 'Gebäudetyp', es: 'Tipo de lugar', it: 'Tipo di luogo', tr: 'Konum Türü', ru: 'Тип объекта' },
+  areaLbl:       { ar: 'اسم المنطقة', en: 'District / Area', fr: 'Quartier', de: 'Bezirk', es: 'Zona', it: 'Quartiere', tr: 'Bölge', ru: 'Район' },
   confirmReg:    { ar: '✅ تأكيد التسجيل', en: '✅ Confirm Registration', fr: '✅ Confirmer', de: '✅ Bestätigen', es: '✅ Confirmar', it: '✅ Conferma', tr: '✅ Kaydı Onayla', ru: '✅ Подтвердить' },
-  restoreAcc:    { ar: '🔄 استعادة حساب بكود NGDA1', en: '🔄 Restore with NGDA1 Code', fr: '🔄 Restaurer NGDA1', de: '🔄 Mit NGDA1 wiederherstellen', es: '🔄 Restaurar NGDA1', it: '🔄 Ripristina NGDA1', tr: '🔄 NGDA1 ile Geri Yükle', ru: '🔄 Восстановить NGDA1' },
+  restoreAcc:    { ar: '🔄 استعادة حساب بكود NGDA1', en: '🔄 Restore Account (NGDA1)', fr: '🔄 Restaurer NGDA1', de: '🔄 Mit NGDA1 wiederherstellen', es: '🔄 Restaurar NGDA1', it: '🔄 Ripristina NGDA1', tr: '🔄 NGDA1 ile Geri Yükle', ru: '🔄 Восстановить NGDA1' },
   installApp:    { ar: '📲 تثبيت التطبيق', en: '📲 Install App', fr: '📲 Installer', de: '📲 Installieren', es: '📲 Instalar', it: '📲 Installa', tr: '📲 Uygulamayı Yükle', ru: '📲 Установить' },
-  aboutApp:      { ar: 'ℹ️ عن التطبيق', en: 'ℹ️ About App', fr: 'ℹ️ À propos', de: 'ℹ️ Über die App', es: 'ℹ️ Acerca de', it: 'ℹ️ Info app', tr: 'ℹ️ Hakkında', ru: 'ℹ️ О приложении' }
+  aboutApp:      { ar: 'ℹ️ عن التطبيق', en: 'ℹ️ About App', fr: 'ℹ️ À propos', de: 'ℹ️ Über die App', es: 'ℹ️ Acerca de', it: 'ℹ️ Info app', tr: 'ℹ️ Hakkında', ru: 'ℹ️ О приложении' },
+  welcome:       { ar: 'أهلاً يا', en: 'Welcome,', fr: 'Bienvenue,', de: 'Willkommen,', es: 'Hola,', it: 'Ciao,', tr: 'Hoş geldin,', ru: 'Привет,' },
+  safetyBtn:     { ar: '🛡️ اطمئنان', en: '🛡️ Check-In', fr: '🛡️ Sécurité', de: '🛡️ Schutz', es: '🛡️ Alerta', it: '🛡️ Sicurezza', tr: '🛡️ Güvenlik', ru: '🛡️ Таймер' },
+  editAddr:      { ar: '🏠 تعديل العنوان', en: '🏠 Edit Address', fr: '🏠 Adresse', de: '🏠 Adresse', es: '🏠 Dirección', it: '🏠 Indirizzo', tr: '🏠 Adres', ru: '🏠 Адрес' },
+  reqSvcTitle:   { ar: '⚡ اطلب خدمة طوارئ الآن', en: '⚡ Request Emergency Service', fr: '⚡ Demander un service', de: '⚡ Notdienst anfordern', es: '⚡ Solicitar servicio', it: '⚡ Richiedi intervento', tr: '⚡ Acil Servis Çağır', ru: '⚡ Вызвать мастера' },
+  emergTitle:    { ar: '🚨 خطوط الطوارئ الرسمية في مصر', en: '🚨 Egypt Official Emergency Hotlines', fr: '🚨 Urgences Égypte', de: '🚨 Notrufnummern Ägypten', es: '🚨 Emergencias Egipto', it: '🚨 Emergenze Egitto', tr: '🚨 Mısır Acil Hatlar', ru: '🚨 Экстренные службы Египта' },
+  interMap:      { ar: '🛰️ خريطة تفاعلية', en: '🛰️ Interactive Map', fr: '🛰️ Carte interactive', de: '🛰️ Interaktive Karte', es: '🛰️ Mapa interactivo', it: '🛰️ Mappa interattiva', tr: '🛰️ Etkileşimli Harita', ru: '🛰️ Интерактивная карта' },
+  googleMap:     { ar: '🗺️ خرائط جوجل', en: '🗺️ Google Maps', fr: '🗺️ Google Maps', de: '🗺️ Google Maps', es: '🗺️ Google Maps', it: '🗺️ Google Maps', tr: '🗺️ Google Haritalar', ru: '🗺️ Google Карты' },
+  langTheme:     { ar: '🎨 اللغة والمظهر', en: '🎨 Language & Theme', fr: '🎨 Langue et thème', de: '🎨 Sprache & Design', es: '🎨 Idioma y tema', it: '🎨 Lingua e tema', tr: '🎨 Dil ve Tema', ru: '🎨 Язык и тема' },
+  switchAcc:     { ar: '⇄ تبديل الحساب', en: '⇄ Switch Account', fr: '⇄ Changer de compte', de: '⇄ Konto wechseln', es: '⇄ Cambiar cuenta', it: '⇄ Cambia account', tr: '⇄ Hesap Değiştir', ru: '⇄ Сменить аккаунт' },
+  svc_plumb:     { ar: 'سباكة طوارئ', en: 'Emergency Plumbing', fr: 'Plomberie', de: 'Klempner', es: 'Fontanería', it: 'Idraulico', tr: 'Tesisatçı', ru: 'Сантехник' },
+  svc_elec:      { ar: 'كهرباء طوارئ', en: 'Emergency Electrical', fr: 'Électricité', de: 'Elektriker', es: 'Electricidad', it: 'Elettricista', tr: 'Elektrikçi', ru: 'Электрик' },
+  svc_lock:      { ar: 'فتح أقفال', en: 'Locksmith', fr: 'Serrurier', de: 'Schlüsseldienst', es: 'Cerrajería', it: 'Fabbro', tr: 'Çilingir', ru: 'Вскрытие замков' },
+  svc_ac:        { ar: 'تكييف وتبريد', en: 'AC & Cooling', fr: 'Climatisation', de: 'Klimaanlage', es: 'Aire Acond.', it: 'Climatizzatore', tr: 'Klima', ru: 'Кондиционер' },
+  svc_road:      { ar: 'طوارئ طرق', en: 'Roadside Rescue', fr: 'Dépannage route', de: 'Pannenhilfe', es: 'Asistencia vial', it: 'Soccorso stradale', tr: 'Yol Yardım', ru: 'Помощь на дороге' }
 };
-function trE(k) {
-  var row = I18N_EXTRA[k]; if (!row) return k;
+
+function tX(k) {
+  var row = I18N_ALL[k];
+  if (!row) return k;
   return row[S.lang] || row.en || row.ar;
 }
-function tX(k) {
-  var row = TX[k]; if (!row) return k;
-  return row[S.lang] || row.en || row.ar;
+function svcName(s) {
+  return tX('svc_' + s.id) || s.nm;
 }
 
 var _origApplyTheme = window.applyTheme;
@@ -96,7 +127,7 @@ window.applyTheme = function () {
   var fab = $('csFabTxt'); if (fab) fab.textContent = tX('cs');
 };
 
-/* ==================== 3) اللوجو الرسمي (logo.png مطابق لصورتك + بديل SVG) ==================== */
+/* ==================== 4) اللوجو الرسمي (logo.png + بديل SVG) ==================== */
 var _logoFallbackId = 0;
 function logoSvgFallback(sz, bare) {
   sz = sz || 40;
@@ -114,15 +145,17 @@ function logoSvgFallback(sz, bare) {
     '<circle cx="60" cy="56" r="14" fill="none" stroke="#ff8f00" stroke-width="1.4" opacity=".48"/>' +
     '<path d="M19 75 C16 59 29 36 43 40 C51 42 55 50 60 56 C65 62 71 71 81 67 C92 63 105 40 99 28" fill="none" stroke="url(#' + p + 'o)" stroke-width="9.5" stroke-linecap="round"/>' +
     '<path d="M89.5 57.5 L92.3 52.8 L91.8 50.2 L96.4 48.2 L93.2 46.8 L96.2 42" fill="none" stroke="#fff8c5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
-window.logoSvg = function (sz, bare, fullWidth) {
-  sz = sz || 40;
-  var rad = fullWidth ? 16 : (bare ? Math.round(sz * 0.18) : Math.round(sz * 0.24));
-  var brd = bare ? 'box-shadow:0 12px 32px rgba(0,0,0,.55)' : 'border:1px solid rgba(0,229,255,.42)';
-  var sizing = fullWidth
-    ? 'width:100%;max-height:190px;height:auto;object-fit:cover;'
-    : 'width:' + sz + 'px;height:' + sz + 'px;object-fit:cover;flex-shrink:0;';
-  return '<img src="./logo.png" alt="نجدة NAGDA" style="' + sizing + 'border-radius:' + rad + 'px;' + brd + ';display:block" onerror="onLogoImgErr(this,' + sz + ',' + (bare ? 'true' : 'false') + ')">';
+    '<circle cx="60" cy="56" r="15" fill="url(#' + p + 'g)"/><circle cx="60" cy="56" r="4.2" fill="#fffde7"/></svg>';
+}
+
+window.onLogoImgErr = function (imgEl, sz, bare) {
+  if (!imgEl || !imgEl.parentNode) return;
+  imgEl.onerror = null;
+  var tmp = document.createElement('span');
+  tmp.innerHTML = logoSvgFallback(sz, bare);
+  imgEl.parentNode.replaceChild(tmp.firstChild, imgEl);
 };
+
 window.logoSvg = function (sz, bare) {
   sz = sz || 40;
   var rad = bare ? Math.round(sz * 0.18) : Math.round(sz * 0.24);
@@ -130,7 +163,7 @@ window.logoSvg = function (sz, bare) {
   return '<img src="./logo.png" alt="نجدة NAGDA" width="' + sz + '" height="' + sz + '" style="object-fit:cover;border-radius:' + rad + 'px;' + brd + ';display:block;flex-shrink:0" onerror="onLogoImgErr(this,' + sz + ',' + (bare ? 'true' : 'false') + ')">';
 };
 
-/* ==================== 4) حقول كاميرا التوثيق للفني (البطاقة وش وضهر + سيلفي الوجه) ==================== */
+/* ==================== 5) حقول كاميرا التوثيق للفني ==================== */
 function ensureCameraInputs() {
   if (!$('idCamFile')) {
     var i1 = document.createElement('input');
@@ -178,6 +211,7 @@ function handleTechPhotoInput(inp) {
   });
   inp.value = '';
 }
+
 function refreshObDocPreview() {
   ['front', 'back', 'selfie'].forEach(function (k) {
     var st = $('docSt_' + k); if (st) st.textContent = _obDocBuf[k] ? '✓' : 'مطلوب';
@@ -188,7 +222,7 @@ function refreshObDocPreview() {
   });
 }
 
-/* ==================== 5) سجل العمليات ومحرك الـ SLA الحقيقي ==================== */
+/* ==================== 6) سجل العمليات ومحرك الـ SLA ==================== */
 function addLog(msg, o) {
   ensureExtraState();
   S.dispatchLog.unshift({ id: uid('lg'), msg: msg, oid: o ? o.id : '', t: tm() });
@@ -202,6 +236,7 @@ window.activeTechsForOrder = function (svcId, excludeIds) {
       t.svc === svcId && excludeIds.indexOf(t.id) === -1 && S.avoided.indexOf(t.id) === -1;
   });
 };
+
 window.findBestTech = function (svcId, lat, lng, excludeIds) {
   var cands = activeTechsForOrder(svcId, excludeIds);
   if (!cands.length) return null;
@@ -211,6 +246,7 @@ window.findBestTech = function (svcId, lat, lng, excludeIds) {
   });
   return cands[0];
 };
+
 function reassignOrder(o, reason, suspendPrev) {
   var prevId = o.techId;
   if (suspendPrev && prevId) {
@@ -243,7 +279,6 @@ function reassignOrder(o, reason, suspendPrev) {
   saveAll(); syncOrderFirebase(o);
 }
 
-/* عدّاد SLA معتمد على الساعة الحقيقية (يعمل بدقة حتى بعد قفل وفتح الموبايل) */
 setInterval(function () {
   if (!S.orders || !S.orders.length) return;
   var now = Date.now(), needRender = false;
@@ -263,7 +298,7 @@ setInterval(function () {
   if (needRender && $('modalBg').classList.contains('hidden')) render();
 }, 1000);
 
-/* ==================== 6) منظومة ولي الأمر الموثّق (21+) ==================== */
+/* ==================== 7) منظومة ولي الأمر الموثّق (21+) ==================== */
 function needsGuardian(acc) { return !!(acc && (acc.ageGroup === 'minor_u18' || acc.ageGroup === 'youth_18_20')); }
 function myVerifiedLinks(accId) {
   var id = accId || (S.customer && S.customer.id);
@@ -394,7 +429,7 @@ window.rejectOrderByGuardian = function (gaId) {
   ga.st = 'rejected'; saveAll(); render(); toast('تم رفض الطلب');
 };
 
-/* ==================== 7) التقييمات التفصيلية + المفضلة + التجنب ==================== */
+/* ==================== 8) التقييمات التفصيلية + المفضلة + التجنب ==================== */
 window.techRatingFull = function (tid) {
   var rs = S.reviews.filter(function (r) { return r.techId === tid; });
   if (!rs.length) return { avg: 0, cnt: 0, punc: 0, qual: 0, price: 0, mann: 0 };
@@ -454,7 +489,7 @@ window.submitReview = function (tid) {
   saveAll(); closeModal(); render(); toast('✅ شكراً لتقييمك!');
 };
 
-/* ==================== 8) تكامل Gemini AI الحقيقي داخل شات العميل ==================== */
+/* ==================== 9) تكامل Gemini AI الحقيقي داخل شات العميل ==================== */
 function geminiSystemPrompt() {
   var act = S.orders.find(function (o) { return S.customer && o.clId === S.customer.id && o.st !== 'done' && o.st !== 'cancelled'; });
   return 'أنت "مساعد نجدة الذكي (NAGDA AI)" داخل تطبيق نجدة لطوارئ المنازل والطرق بالإسكندرية 24/7. ' +
@@ -527,7 +562,7 @@ window.renderCsDrawer = function () {
   var aiReady = !!(S.geminiCfg.enabled && (S.geminiCfg.apiKey || S.geminiCfg.proxyUrl) && !isOffline());
   var chips = ['حدد موقعي GPS', 'أقرب فني', 'تسريب غاز 🚨', 'متابعة طلبي', 'مؤقت الاطمئنان', 'تحويل لموظف دعم'];
   $('csDrawer').innerHTML =
-    '<div class="hdr" style="position:static"><div><div class="b sm">✨ مساعد نجدة الذكي (Gemini AI)</div><div class="xs" style="color:' + (aiReady ? 'var(--ok)' : 'var(--cyan-ink)') + '">' + (aiReady ? '● Gemini AI متصل — يقرأ النص والصور 📷' : '● وضع ذكي محلي (أضيفي مفتاح Gemini من الإدارة)') + '</div></div><div class="row"><button class="btn btn-soft btn-sm" onclick="S.csThreads.unshift({id:uid(\'cs\'),agent:\'Gemini AI\',msgs:[{id:uid(\'m\'),from:\'agent\',tx:\'أهلاً بيك! ابعتي سؤالك أو صوّري العطل 📷 وسأشخّصه فوراً.\',t:tm()}]});S.csActiveThreadId=S.csThreads[0].id;saveAll();renderCsDrawer()">+ جديد</button><button class="btn btn-soft btn-sm" onclick="closeCsDrawer()">✕</button></div></div>' +
+    '<div class="hdr" style="position:static"><div><div class="b sm">✨ ' + esc(tX('cs')) + ' (Gemini AI)</div><div class="xs" style="color:' + (aiReady ? 'var(--ok)' : 'var(--cyan-ink)') + '">' + (aiReady ? '● Gemini AI متصل — يقرأ النص والصور 📷' : '● وضع ذكي محلي (أضيفي مفتاح Gemini من الإدارة)') + '</div></div><div class="row"><button class="btn btn-soft btn-sm" onclick="S.csThreads.unshift({id:uid(\'cs\'),agent:\'Gemini AI\',msgs:[{id:uid(\'m\'),from:\'agent\',tx:\'أهلاً بيك! ابعتي سؤالك أو صوّري العطل 📷 وسأشخّصه فوراً.\',t:tm()}]});S.csActiveThreadId=S.csThreads[0].id;saveAll();renderCsDrawer()">+ جديد</button><button class="btn btn-soft btn-sm" onclick="closeCsDrawer()">✕</button></div></div>' +
     '<div id="csMsgs" class="cs-msgs">' + th.msgs.map(function (m) {
       var acts = (m.actions && m.actions.length) ? '<div class="row wrap" style="margin-top:6px;gap:5px">' + m.actions.map(function (a) {
         if (a.tel) return '<a class="btn ' + esc(a.cls || 'btn-red') + ' btn-sm" href="tel:' + esc(a.tel) + '">' + esc(a.lbl) + '</a>';
@@ -549,6 +584,7 @@ window.renderCsDrawer = function () {
     '</div>';
   var bx = $('csMsgs'); if (bx) bx.scrollTop = bx.scrollHeight;
 };
+
 window.onCsImgSelected = function (inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
   compressImgFile(f, 720, 0.72, function (dataUrl) {
@@ -573,6 +609,7 @@ window.onCsImgSelected = function (inp) {
   });
   inp.value = '';
 };
+
 window.sendCsMsg = function () {
   var inp = $('csInp'); if (!inp) return;
   var tx = inp.value.trim(); if (!tx) return; inp.value = '';
@@ -580,7 +617,6 @@ window.sendCsMsg = function () {
   th.msgs.push({ id: uid('m'), from: 'me', tx: tx, t: tm() });
   saveAll(); renderCsDrawer();
 
-  /* 1) أوامر سريعة مؤكدة بدون أي تعارض مع الكلمات العادية */
   if (/تسريب غاز|ريحة غاز|ريحه غاز|gas leak/i.test(tx)) {
     th.msgs.push({ id: uid('m'), from: 'agent', tx: '🚨 تحذير سلامة فوري:\n1) لا تُشعلي ناراً ولا تلمسي مفاتيح الكهرباء.\n2) افتحي النوافذ وأغلقي محبس الغاز.\n3) غادري المكان واتصلي فوراً بطوارئ الغاز:', actions: [{ lbl: '🔥 طوارئ الغاز 129', tel: '129', cls: 'btn-red' }, { lbl: '🚒 المطافئ 180', tel: '180', cls: 'btn-org' }], t: tm() });
     saveAll(); renderCsDrawer(); return;
@@ -605,7 +641,6 @@ window.sendCsMsg = function () {
     saveAll(); renderCsDrawer(); return;
   }
 
-  /* 2) إرسال السؤال لـ Gemini AI إن كان مفعّلاً */
   if (S.geminiCfg.enabled && (S.geminiCfg.apiKey || S.geminiCfg.proxyUrl) && !isOffline()) {
     th.msgs.push({ id: 'typing_ai', from: 'agent', tx: '✨ Gemini AI يكتب الآن...', t: tm() });
     renderCsDrawer();
@@ -623,6 +658,7 @@ window.sendCsMsg = function () {
   fallbackLocalSupport(th, tx);
   saveAll(); renderCsDrawer();
 };
+
 function fallbackLocalSupport(th, tx) {
   var acts = inferActionsFromText(tx);
   if (acts.length) {
@@ -634,7 +670,7 @@ function fallbackLocalSupport(th, tx) {
   }
 }
 
-/* ==================== 9) طرق الدفع + كود NGDA1 + بيانات المطوّرة + تبديل الحسابات ==================== */
+/* ==================== 10) الدفع + كود NGDA1 + بيانات المطوّرة + تبديل الحسابات ==================== */
 function payLabel(p) {
   return ({ cash: 'كاش عند الزيارة', vodafone: 'فودافون كاش', instapay: 'إنستاباي', paymob: 'دفع إلكتروني' })[p] || 'كاش عند الزيارة';
 }
@@ -647,7 +683,7 @@ function renderPayBox(o) {
 }
 window.openAboutModal = function () {
   modal('<div class="stk ctr">' + logoSvg(96, true) +
-    '<strong class="xl">نجدة (NAGDA)</strong><div class="xs mut">طوارئ الإسكندرية 24/7 — GIS & GPS & Gemini AI</div><div class="sep w100"></div>' +
+    '<strong class="xl">نجدة (NAGDA)</strong><div class="xs mut">' + esc(tX('tagline')) + '</div><div class="sep w100"></div>' +
     '<div class="card w100 stk" style="text-align:start"><strong class="sm">بيانات المطوّرة</strong><div class="sm b">الإعداد والتطوير: رحمه محمد السيد عبدالقادر زيتون</div><div class="xs mut">كلية العلوم الإنسانية والاجتماعية (الجامعة الأهلية) • الفرقة الثانية — الجيوماتكس والدراسات المساحية • كود: 2508127</div></div>' +
     '<button class="btn btn-pri w100" onclick="closeModal()">إغلاق</button></div>');
 };
@@ -695,7 +731,7 @@ window.openAccountSwitchModal = function () {
     '<button class="btn btn-soft btn-sm" onclick="closeModal();S.onboardDone=false;S.obRole=\'admin\';render()">🔐 لوحة الإدارة</button></div>');
 };
 
-/* ==================== 10) ترقية إنشاء الطلبات (ولي الأمر + الدفع + السعر الفعلي + SLA) ==================== */
+/* ==================== 11) إنشاء الطلبات ==================== */
 window.createOrder = function (svcId, mode, techId, note, pay) {
   var c = S.customer; if (!c) { toast('سجّلي دخولك أولاً'); return null; }
   var sv = SERVICES.find(function (x) { return x.id === svcId; }) || SERVICES[0];
@@ -711,7 +747,7 @@ window.createOrder = function (svcId, mode, techId, note, pay) {
 
   var oid = 'ORD' + Math.floor(1000 + Math.random() * 9000), now = Date.now();
   var o = {
-    id: oid, clId: c.id, clNm: c.nm, clPh: c.ph, svcId: sv.id, svcNm: sv.nm, price: price, pay: pay || 'cash',
+    id: oid, clId: c.id, clNm: c.nm, clPh: c.ph, svcId: sv.id, svcNm: svcName(sv), price: price, pay: pay || 'cash',
     lat: S.gps.lat, lng: S.gps.lng, ad: formatShortAddr(S.gps), note: note || '',
     techId: chosen ? chosen.id : '', techNm: chosen ? chosen.nm : 'بانتظار فني', techPh: chosen ? chosen.ph : '',
     techLat: chosen ? chosen.lat : S.gps.lat, techLng: chosen ? chosen.lng : S.gps.lng,
@@ -729,10 +765,10 @@ window.createOrder = function (svcId, mode, techId, note, pay) {
     while (opts.length < 3) { var r = String(Math.floor(10 + Math.random() * 89)); if (opts.indexOf(r) < 0) opts.push(r); }
     opts.sort(function () { return Math.random() - 0.5; });
     o.guardianMatch = mNum; o.guardianCode = dCode; o.guardianFails = 0;
-    S.guardianApprovals.unshift({ id: uid('ga'), orderId: oid, childId: c.id, childNm: c.nm, svcNm: sv.nm, price: price, matchNum: mNum, code6: dCode, opts: opts, st: 'pending', t: tm() });
+    S.guardianApprovals.unshift({ id: uid('ga'), orderId: oid, childId: c.id, childNm: c.nm, svcNm: svcName(sv), price: price, matchNum: mNum, code6: dCode, opts: opts, st: 'pending', t: tm() });
   }
   S.orders.unshift(o);
-  addLog('📥 طلب جديد #' + oid + ' (' + sv.nm + ')', o);
+  addLog('📥 طلب جديد #' + oid + ' (' + svcName(sv) + ')', o);
   if (!needG && S.checkInCfg.autoOnOrder) startCheckInTimer(S.checkInCfg.defaultMin || 15, oid);
   saveAll(); syncOrderFirebase(o);
   return o;
@@ -750,7 +786,7 @@ window.openOrderModal = function (svcId) {
     (S.payCfg.vodafone ? '<option value="vodafone">فودافون كاش</option>' : '') +
     (S.payCfg.instapay ? '<option value="instapay">إنستاباي</option>' : '') +
     (S.payCfg.paymob ? '<option value="paymob">دفع إلكتروني</option>' : '');
-  modal('<div class="stk"><div class="btw"><strong>' + sv.ic + ' ' + esc(sv.nm) + ' (' + sv.base + ' ج.م)</strong><button class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
+  modal('<div class="stk"><div class="btw"><strong>' + sv.ic + ' ' + esc(svcName(sv)) + ' (' + sv.base + ' ج.م)</strong><button class="btn btn-soft btn-sm" onclick="closeModal()">✕</button></div>' +
     '<div class="box-pri xs">📍 ' + esc(formatShortAddr(S.gps)) + '</div>' +
     '<div class="g2"><button class="btn ' + (S.orderDraft.mode === 'auto' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.orderDraft.mode=\'auto\';openOrderModal(\'' + sv.id + '\')">⚡ أقرب فني تلقائي</button>' +
     '<button class="btn ' + (S.orderDraft.mode === 'manual' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.orderDraft.mode=\'manual\';openOrderModal(\'' + sv.id + '\')">🎯 اختاري فني معيّن</button></div>' +
@@ -759,6 +795,7 @@ window.openOrderModal = function (svcId) {
     '<input id="ordNote" class="inp" placeholder="وصف سريع للعطل...">' +
     '<button class="btn btn-org w100" onclick="submitOrderModal()">تأكيد الطلب الآن</button></div>');
 };
+
 window.submitOrderModal = function () {
   var o = createOrder(S.orderDraft.svcId, S.orderDraft.mode, $('ordTech') ? $('ordTech').value : '', $('ordNote') ? $('ordNote').value.trim() : '', $('ordPay') ? $('ordPay').value : 'cash');
   if (!o) return;
@@ -767,7 +804,7 @@ window.submitOrderModal = function () {
   toast(o.st === 'awaiting_guardian' ? '⏳ الطلب بانتظار موافقة ولي الأمر' : ('✅ تم إنشاء الطلب #' + o.id));
 };
 
-/* ==================== 11) ترقية تسجيل الفني (إلزام صور البطاقة وش وضهر + سيلفي الموبايل) ==================== */
+/* ==================== 12) تسجيل الفني وشاشة البداية المترجمة ==================== */
 window.regTech = function () {
   var nm = $('obNm').value.trim(), ph = normPhoneKey($('obPh').value), nid = decodeEgyNid($('obNid').value);
   if (!isValidFullName4(nm)) { toast('اكتبي الاسم الرباعي كاملاً'); return; }
@@ -793,12 +830,15 @@ window.regTech = function () {
 
 window.renderOnboarding = function () {
   var r = S.obRole || 'client';
-  var h = '<div class="stk" style="padding:14px 12px 30px">' +
-    '<div class="hero ctr stk" style="padding:12px">' + logoSvg(140, true, true) + '<div class="xl b">نجدة — NAGDA</div><div class="xs" style="color:#9fb0c7">' + esc(trE('tagline')) + '</div></div>' +
+  var h = '<div class="stk" style="padding:14px 12px 30px;width:100%">' +
+    '<div class="hero ctr stk">' + logoSvg(104, true) + '<div class="xl b">نجدة — NAGDA</div><div class="xs" style="color:#9fb0c7">' + esc(tX('tagline')) + '</div></div>' +
+    '<div class="card row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' +
+      Object.keys(LANGS_8).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + LANGS_8[k].nm + '</option>'; }).join('') +
+    '</select><button class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div>' +
     '<div class="stk">' +
-      '<button class="role-card ' + (r === 'client' ? 'on' : '') + '" onclick="S.obRole=\'client\';render()"><div class="sv-ic">👤</div><div><div class="b">' + esc(trE('roleClient')) + '</div><div class="xs mut">' + esc(trE('roleClientSub')) + '</div></div></button>' +
-      '<button class="role-card ' + (r === 'tech' ? 'on' : '') + '" onclick="S.obRole=\'tech\';render()"><div class="sv-ic">👷</div><div><div class="b">' + esc(trE('roleTech')) + '</div><div class="xs mut">' + esc(trE('roleTechSub')) + '</div></div></button>' +
-      '<button class="role-card ' + (r === 'admin' ? 'on' : '') + '" onclick="S.obRole=\'admin\';render()"><div class="sv-ic">🔐</div><div><div class="b">' + esc(trE('roleAdmin')) + '</div><div class="xs mut">' + esc(trE('roleAdminSub')) + '</div></div></button>' +
+      '<button class="role-card ' + (r === 'client' ? 'on' : '') + '" onclick="S.obRole=\'client\';render()"><div class="sv-ic">👤</div><div><div class="b">' + esc(tX('roleClient')) + '</div><div class="xs mut">' + esc(tX('roleClientSub')) + '</div></div></button>' +
+      '<button class="role-card ' + (r === 'tech' ? 'on' : '') + '" onclick="S.obRole=\'tech\';render()"><div class="sv-ic">👷</div><div><div class="b">' + esc(tX('roleTech')) + '</div><div class="xs mut">' + esc(tX('roleTechSub')) + '</div></div></button>' +
+      '<button class="role-card ' + (r === 'admin' ? 'on' : '') + '" onclick="S.obRole=\'admin\';render()"><div class="sv-ic">🔐</div><div><div class="b">' + esc(tX('roleAdmin')) + '</div><div class="xs mut">' + esc(tX('roleAdminSub')) + '</div></div></button>' +
     '</div>';
 
   if (r === 'admin') {
@@ -806,11 +846,11 @@ window.renderOnboarding = function () {
       ? '<div class="card stk"><strong class="sm">إعداد حساب الإدارة (مرة واحدة)</strong><input id="adNm" class="inp" placeholder="اسم الإدارة (مثلاً: رحمه)"><input id="adP1" class="inp mono" type="password" inputmode="numeric" placeholder="PIN (4-8 أرقام)"><input id="adP2" class="inp mono" type="password" inputmode="numeric" placeholder="تأكيد الـ PIN"><button class="btn btn-pri" onclick="setupAdmin()">إنشاء وقفل الحساب</button></div>'
       : '<div class="card stk"><strong class="sm">دخول لوحة الإدارة</strong><input id="adPin" class="inp mono ctr" type="password" inputmode="numeric" placeholder="أدخلي الـ PIN" onkeydown="if(event.key===\'Enter\')loginAdmin()"><button class="btn btn-pri" onclick="loginAdmin()">دخول</button></div>';
   } else {
-    h += '<div class="card stk"><strong class="sm">' + esc(r === 'tech' ? trE('regTech') : trE('regClient')) + '</strong>' +
-      '<input id="obNm" class="inp" placeholder="الاسم الكامل الرباعي *">' +
-      '<div class="g2"><input id="obPh" class="inp mono" inputmode="tel" placeholder="رقم الهاتف *"><input id="obDob" class="inp" type="date"></div>' +
+    h += '<div class="card stk"><strong class="sm">' + esc(r === 'tech' ? tX('regTech') : tX('regClient')) + '</strong>' +
+      '<input id="obNm" class="inp" placeholder="' + esc(tX('fullNamePh')) + '">' +
+      '<div class="g2"><input id="obPh" class="inp mono" inputmode="tel" placeholder="' + esc(tX('phonePh')) + '"><input id="obDob" class="inp" type="date"></div>' +
       (r === 'tech'
-        ? '<div class="g2"><select id="obSvc" class="inp">' + SERVICES.map(function (s) { return '<option value="' + s.id + '">' + s.ic + ' ' + esc(s.nm) + '</option>'; }).join('') + '</select><input id="obFee" class="inp" type="number" value="120" placeholder="رسوم المعاينة"></div>' +
+        ? '<div class="g2"><select id="obSvc" class="inp">' + SERVICES.map(function (s) { return '<option value="' + s.id + '">' + s.ic + ' ' + esc(svcName(s)) + '</option>'; }).join('') + '</select><input id="obFee" class="inp" type="number" value="120" placeholder="رسوم المعاينة"></div>' +
           '<input id="obNid" class="inp mono" maxlength="14" inputmode="numeric" placeholder="الرقم القومي المصري (14 رقم) *">' +
           '<div class="box-pri stk xs"><strong>📸 مستندات التوثيق الإلزامية (مطلوبة قبل الموافقة):</strong>' +
           '<div class="g3">' +
@@ -820,14 +860,14 @@ window.renderOnboarding = function () {
           '</div></div>' +
           '<div class="box-warn xs">⏳ لن يتم فتح بوابة الفني أو إظهار أي طلبات إلا بعد مراجعة صورك وموافقة الإدارة.</div>'
         : '') +
-      '<button type="button" class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;$(\'obArea\').value=g.area;if(_maps.obMap)_maps.obMap.setPin(g.lat,g.lng,true);updateObPreview();},function(geo){if(geo.street&&$(\'obSt\'))$(\'obSt\').value=geo.street;if(geo.bldgNo&&$(\'obNo\'))$(\'obNo\').value=geo.bldgNo;updateObPreview();})">' + esc(trE('gpsBtn')) + '</button>' +
-      '<div id="obMap" class="map-wrap" style="height:185px"></div>' +
-      '<div class="g2"><label class="xs">نوع الموقع<select id="obType" class="inp" onchange="onObBldgTypeChange()">' + BLDG_TYPES.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="xs">اسم المنطقة<select id="obArea" class="inp" onchange="var a=ALEX_AREAS.find(function(x){return x.nm===this.value;}.bind(this));if(a){S.gps.lat=a.lat;S.gps.lng=a.lng;if(_maps.obMap)_maps.obMap.setPin(a.lat,a.lng,true);}updateObPreview()">' + ALEX_AREAS.map(function (a) { return '<option value="' + esc(a.nm) + '">' + esc(a.nm) + '</option>'; }).join('') + '</select></label></div>' +
+      '<button type="button" class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;$(\'obArea\').value=g.area;if(_maps.obMap)_maps.obMap.setPin(g.lat,g.lng,true);updateObPreview();},function(geo){if(geo.street&&$(\'obSt\'))$(\'obSt\').value=geo.street;if(geo.bldgNo&&$(\'obNo\'))$(\'obNo\').value=geo.bldgNo;updateObPreview();})">' + esc(tX('gpsBtn')) + '</button>' +
+      '<div id="obMap" class="map-wrap" style="height:190px"></div>' +
+      '<div class="g2"><label class="xs">' + esc(tX('bldgTypeLbl')) + '<select id="obType" class="inp" onchange="onObBldgTypeChange()">' + BLDG_TYPES.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="xs">' + esc(tX('areaLbl')) + '<select id="obArea" class="inp" onchange="var a=ALEX_AREAS.find(function(x){return x.nm===this.value;}.bind(this));if(a){S.gps.lat=a.lat;S.gps.lng=a.lng;if(_maps.obMap)_maps.obMap.setPin(a.lat,a.lng,true);}updateObPreview()">' + ALEX_AREAS.map(function (a) { return '<option value="' + esc(a.nm) + '" ' + (S.gps.area === a.nm ? 'selected' : '') + '>' + esc(a.nm) + '</option>'; }).join('') + '</select></label></div>' +
       '<div id="obDynBldg" class="stk">' + renderDynamicBldgFields('ob', 'عمارة سكنية', {}, 'updateObPreview()') + '</div>' +
-      '<div id="obAddrPreview" class="box-pri xs">📍 العنوان المقروء: ' + esc(formatShortAddr(S.gps)) + '</div>' +
-      '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'regTech()' : 'regClient()') + '">' + esc(trE('confirmReg')) + '</button>' +
-      (r === 'client' ? '<button type="button" class="btn btn-soft btn-sm w100" onclick="openRestoreModal()">' + esc(trE('restoreAcc')) + '</button>' : '') +
+      '<div id="obAddrPreview" class="box-pri xs">📍 ' + esc(formatShortAddr(S.gps)) + '</div>' +
+      '<button type="button" class="btn btn-org w100" onclick="' + (r === 'tech' ? 'regTech()' : 'regClient()') + '">' + esc(tX('confirmReg')) + '</button>' +
+      (r === 'client' ? '<button type="button" class="btn btn-soft btn-sm w100" onclick="openRestoreModal()">' + esc(tX('restoreAcc')) + '</button>' : '') +
     '</div>';
 
     if (r === 'tech' && S.techs.length) {
@@ -836,8 +876,7 @@ window.renderOnboarding = function () {
       }).join('') + '</div>';
     }
   }
-  h += '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">' + esc(trE('installApp')) + '</button><button class="btn btn-soft btn-sm" onclick="openAboutModal()">' + esc(trE('aboutApp')) + '</button></div>' +
-    '<div class="card row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' + Object.keys(LANGS_8).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + LANGS_8[k].nm + '</option>'; }).join('') + '</select><button class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>';
+  h += '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">' + esc(tX('installApp')) + '</button><button class="btn btn-soft btn-sm" onclick="openAboutModal()">' + esc(tX('aboutApp')) + '</button></div></div>';
 
   $('view').innerHTML = h;
   if (r === 'tech') refreshObDocPreview();
@@ -849,7 +888,7 @@ window.renderOnboarding = function () {
   }
 };
 
-/* ==================== 12) ترقية شاشات العميل (ولي الأمر + المفضلة + التقييمات + الدفع + الـ SLA) ==================== */
+/* ==================== 13) شاشات العميل المترجمة ==================== */
 window.renderClient = function () {
   var c = S.customer, isAdult = c && c.ageGroup === 'adult_21';
   var myOrds = S.orders.filter(function (o) { return c && o.clId === c.id; });
@@ -864,20 +903,20 @@ window.renderClient = function () {
 
   if (S.tab === 'home') {
     body = renderCheckInBanner() +
-      '<div class="hero stk"><div class="btw"><div><div class="lg b">أهلاً يا ' + esc(c ? c.nm.split(' ')[0] : 'عميل') + ' 👋</div><div class="xs" style="color:#b6c7dc">' + esc(ageGroupLabel(c ? c.ageGroup : 'adult_21').txt) + '</div></div><button class="btn btn-org btn-sm" onclick="openCheckInModal()">🛡️ اطمئنان</button></div>' +
+      '<div class="hero stk"><div class="btw"><div><div class="lg b">' + esc(tX('welcome')) + ' ' + esc(c ? c.nm.split(' ')[0] : 'NAGDA') + ' 👋</div><div class="xs" style="color:#b6c7dc">' + esc(ageGroupLabel(c ? c.ageGroup : 'adult_21').txt) + '</div></div><button class="btn btn-org btn-sm" onclick="openCheckInModal()">' + esc(tX('safetyBtn')) + '</button></div>' +
       '<div class="xs" style="background:rgba(255,255,255,.07);padding:7px 9px;border-radius:10px">📍 ' + esc(formatShortAddr(S.gps)) + '</div>' +
-      '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;S.gps.acc=g.acc;saveAll();render();})">⚡ تحديد موقعي GPS</button><button class="btn btn-soft btn-sm" style="background:rgba(255,255,255,.1);color:#fff" onclick="openAddrModal()">🏠 تعديل العنوان</button></div></div>' +
+      '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="quickGps(function(g){S.gps.lat=g.lat;S.gps.lng=g.lng;S.gps.area=g.area;S.gps.acc=g.acc;saveAll();render();})">' + esc(tX('gpsBtn')) + '</button><button class="btn btn-soft btn-sm" style="background:rgba(255,255,255,.1);color:#fff" onclick="openAddrModal()">' + esc(tX('editAddr')) + '</button></div></div>' +
       (c && needsGuardian(c) && !gLinks.length ? '<div class="box-red stk"><strong class="xs">⛔ يلزم ربط ولي أمر (21+) قبل أي طلب</strong><button class="btn btn-warn btn-sm" onclick="openGuardianSetupModal()">👨‍👩‍👧 اربطي ولي الأمر الآن</button></div>' : '') +
-      '<div class="card stk"><strong class="sm">⚡ اطلب خدمة طوارئ الآن</strong><div class="sv-grid">' + SERVICES.map(function (s) { return '<button class="sv-card" onclick="openOrderModal(\'' + s.id + '\')"><div class="sv-ic">' + s.ic + '</div><div><div class="b sm">' + esc(s.nm) + '</div><div class="xs mut">' + s.base + ' ج.م</div></div></button>'; }).join('') + '</div></div>' +
-      '<div class="card stk"><strong class="sm">🚨 خطوط الطوارئ الرسمية في مصر</strong><div class="em-grid">' + EMERGENCY_NUMS.map(function (e) { return '<a class="em-btn" href="tel:' + e.n + '"><span>' + e.ic + ' ' + e.nm + '</span><span class="mono">' + e.n + '</span></a>'; }).join('') + '</div></div>';
+      '<div class="card stk"><strong class="sm">' + esc(tX('reqSvcTitle')) + '</strong><div class="sv-grid">' + SERVICES.map(function (s) { return '<button class="sv-card" onclick="openOrderModal(\'' + s.id + '\')"><div class="sv-ic">' + s.ic + '</div><div><div class="b sm">' + esc(svcName(s)) + '</div><div class="xs mut">' + s.base + ' EGP</div></div></button>'; }).join('') + '</div></div>' +
+      '<div class="card stk"><strong class="sm">' + esc(tX('emergTitle')) + '</strong><div class="em-grid">' + EMERGENCY_NUMS.map(function (e) { return '<a class="em-btn" href="tel:' + e.n + '"><span>' + e.ic + ' ' + e.nm + '</span><span class="mono">' + e.n + '</span></a>'; }).join('') + '</div></div>';
   } else if (S.tab === 'map') {
     body = '<div class="card stk">' +
-      '<div class="g2"><button class="btn ' + (S.clMapView === 'interactive' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'interactive\';render()">🛰️ خريطة تفاعلية</button>' +
-      '<button class="btn ' + (S.clMapView === 'google' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'google\';render()">🗺️ خرائط جوجل (عربي)</button></div>' +
+      '<div class="g2"><button class="btn ' + (S.clMapView === 'interactive' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'interactive\';render()">' + esc(tX('interMap')) + '</button>' +
+      '<button class="btn ' + (S.clMapView === 'google' ? 'btn-pri' : 'btn-soft') + ' btn-sm" onclick="S.clMapView=\'google\';render()">' + esc(tX('googleMap')) + '</button></div>' +
       '<div class="area-strip">' + ALEX_AREAS.map(function (a) { return '<button class="chip ' + (S.gps.area === a.nm ? 'on' : '') + '" onclick="S.gps.area=\'' + jsArg(a.nm) + '\';S.gps.lat=' + a.lat + ';S.gps.lng=' + a.lng + ';saveAll();render()">' + esc(a.nm) + '</button>'; }).join('') + '</div>' +
       (S.clMapView === 'google'
         ? (isOffline() ? '<div class="box-warn xs ctr">📵 خرائط جوجل تحتاج إنترنت — بدّلي للخريطة التفاعلية.</div>'
-          : '<div class="row btw"><span class="xs b" style="color:var(--ok)">خريطة جوجل الرسمية بالعربي</span><div class="row"><button class="chip ' + (S.googleMapType === 'm' ? 'on' : '') + '" onclick="S.googleMapType=\'m\';render()">شوارع</button><button class="chip ' + (S.googleMapType === 'h' ? 'on' : '') + '" onclick="S.googleMapType=\'h\';render()">قمر صناعي</button></div></div><div class="map-wrap tall"><iframe style="width:100%;height:100%;border:0" allowfullscreen src="' + buildGoogleEmbedUrl(S.gps.lat, S.gps.lng, S.googleMapType) + '"></iframe></div>')
+          : '<div class="row btw"><span class="xs b" style="color:var(--ok)">Google Maps</span><div class="row"><button class="chip ' + (S.googleMapType === 'm' ? 'on' : '') + '" onclick="S.googleMapType=\'m\';render()">شوارع</button><button class="chip ' + (S.googleMapType === 'h' ? 'on' : '') + '" onclick="S.googleMapType=\'h\';render()">قمر صناعي</button></div></div><div class="map-wrap tall"><iframe style="width:100%;height:100%;border:0" allowfullscreen src="' + buildGoogleEmbedUrl(S.gps.lat, S.gps.lng, S.googleMapType) + '"></iframe></div>')
         : '<div id="clMap" class="map-wrap tall"></div>') +
       '<div class="row"><input id="clPasteInp" class="inp mono xs" placeholder="الصقي رقم أو رابط Google Maps..."><button class="btn btn-cyan btn-sm" onclick="applyPasteLoc()">تطبيق</button></div>' +
       '<div class="box-pri xs">📍 ' + esc(formatShortAddr(S.gps)) + '<br><span class="mono">' + S.gps.lat.toFixed(6) + ', ' + S.gps.lng.toFixed(6) + '</span></div>' +
@@ -892,9 +931,9 @@ window.renderClient = function () {
       if (S.techSort === 'rate') return techRatingFull(b.id).avg - techRatingFull(a.id).avg;
       return haversineKm(S.gps.lat, S.gps.lng, a.lat, a.lng) - haversineKm(S.gps.lat, S.gps.lng, b.lat, b.lng);
     });
-    body = '<div class="card stk"><strong class="sm">👷 دليل الفنيين المعتمدين (' + list.length + ')</strong>' +
+    body = '<div class="card stk"><strong class="sm">👷 ' + esc(tX('techs')) + ' (' + list.length + ')</strong>' +
       '<input class="inp" placeholder="ابحثي بالاسم أو المنطقة..." value="' + esc(S.techSearch) + '" oninput="S.techSearch=this.value;render()">' +
-      '<div class="g2"><select class="inp" onchange="S.techSvcFilter=this.value;render()"><option value="all">كل التخصصات</option>' + SERVICES.map(function (s) { return '<option value="' + s.id + '" ' + (S.techSvcFilter === s.id ? 'selected' : '') + '>' + s.ic + ' ' + esc(s.nm) + '</option>'; }).join('') + '</select>' +
+      '<div class="g2"><select class="inp" onchange="S.techSvcFilter=this.value;render()"><option value="all">كل التخصصات</option>' + SERVICES.map(function (s) { return '<option value="' + s.id + '" ' + (S.techSvcFilter === s.id ? 'selected' : '') + '>' + s.ic + ' ' + esc(svcName(s)) + '</option>'; }).join('') + '</select>' +
       '<select class="inp" onchange="S.techSort=this.value;render()"><option value="dist" ' + (S.techSort === 'dist' ? 'selected' : '') + '>الأقرب GPS</option><option value="rate" ' + (S.techSort === 'rate' ? 'selected' : '') + '>الأعلى تقييماً</option><option value="fav" ' + (S.techSort === 'fav' ? 'selected' : '') + '>المفضّلين أولاً</option></select></div>' +
       '<div class="row"><button class="chip ' + (S.techFavOnly ? 'on' : '') + '" onclick="S.techFavOnly=!S.techFavOnly;render()">❤️ المفضلة فقط (' + S.favs.length + ')</button></div></div>' +
       (list.length ? list.map(function (t) {
@@ -904,7 +943,7 @@ window.renderClient = function () {
           '<div class="row wrap" style="gap:5px"><button class="btn ' + (isF ? 'btn-red' : 'btn-soft') + ' btn-sm" onclick="toggleFav(\'' + jsArg(t.id) + '\')">' + (isF ? '❤️ مفضّل' : '🤍 مفضلة') + '</button><button class="btn ' + (isA ? 'btn-warn' : 'btn-soft') + ' btn-sm" onclick="toggleAvoid(\'' + jsArg(t.id) + '\')">' + (isA ? '🚫 متجنَّب' : 'تجنّب تلقائي') + '</button><button class="btn btn-soft btn-sm" onclick="openTechReviewsModal(\'' + jsArg(t.id) + '\')">💬 الآراء (' + rt.cnt + ')</button><button class="btn btn-pri btn-sm" onclick="S.orderDraft.mode=\'manual\';S.orderDraft.techId=\'' + jsArg(t.id) + '\';openOrderModal(\'' + jsArg(t.svc) + '\')">اطلب الآن</button></div></div>';
       }).join('') : '<div class="card ctr xs mut">لا يوجد فنيون معتمدون مطابقون حالياً.</div>');
   } else if (S.tab === 'orders') {
-    body = '<div class="stk"><strong class="sm">📋 طلباتي (' + myOrds.length + ')</strong>' +
+    body = '<div class="stk"><strong class="sm">📋 ' + esc(tX('orders')) + ' (' + myOrds.length + ')</strong>' +
       (myOrds.length ? myOrds.map(function (o) {
         var seePh = canSeeTechPhone(o);
         var accLeft = o.acceptDeadline ? Math.max(0, Math.ceil((o.acceptDeadline - Date.now()) / 1000)) : 0;
@@ -937,10 +976,10 @@ window.renderClient = function () {
   } else {
     body = '<div class="stk"><div class="card stk"><div class="btw"><div><div class="b">' + esc(c ? c.nm : '—') + '</div><div class="xs mut mono">' + esc(c ? c.ph : '') + '</div></div><span class="pill ' + ageGroupLabel(c ? c.ageGroup : 'adult_21').cls + '">' + esc(ageGroupLabel(c ? c.ageGroup : 'adult_21').txt) + '</span></div>' +
       (c && needsGuardian(c) ? '<button class="btn btn-warn btn-sm" onclick="openGuardianSetupModal()">👨‍👩‍👧 إدارة ولي الأمر المرتبط</button>' : '') +
-      '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">📲 تثبيت التطبيق</button><button class="btn btn-soft btn-sm" onclick="openCheckInModal()">🛡️ مؤقت الاطمئنان</button></div></div>' +
-      '<div class="card stk"><strong class="sm">🎨 اللغة والمظهر</strong><div class="row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' + Object.keys(LANGS_8).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + LANGS_8[k].nm + '</option>'; }).join('') + '</select><button class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>' +
+      '<div class="g2"><button class="btn btn-cyan btn-sm" onclick="triggerPwaInstall()">' + esc(tX('installApp')) + '</button><button class="btn btn-soft btn-sm" onclick="openCheckInModal()">' + esc(tX('safetyBtn')) + '</button></div></div>' +
+      '<div class="card stk"><strong class="sm">' + esc(tX('langTheme')) + '</strong><div class="row"><select class="inp" onchange="S.lang=this.value;applyTheme();saveAll();render()">' + Object.keys(LANGS_8).map(function (k) { return '<option value="' + k + '" ' + (S.lang === k ? 'selected' : '') + '>' + LANGS_8[k].nm + '</option>'; }).join('') + '</select><button class="btn btn-soft btn-sm" onclick="S.theme=S.theme===\'dark\'?\'light\':\'dark\';applyTheme();saveAll()">🌓</button></div></div>' +
       '<div class="card stk"><strong class="sm">💾 استرجاع وحفظ الحساب</strong><div class="g2"><button class="btn btn-ok btn-sm" onclick="genRecoveryCode()">🔑 كود NGDA1</button><button class="btn btn-soft btn-sm" onclick="openRestoreModal()">🔄 استرجاع</button></div></div>' +
-      '<div class="g2"><button class="btn btn-soft btn-sm" onclick="openAboutModal()">ℹ️ عن التطبيق</button><button class="btn btn-soft btn-sm" onclick="openAccountSwitchModal()">⇄ تبديل الحساب</button></div></div>';
+      '<div class="g2"><button class="btn btn-soft btn-sm" onclick="openAboutModal()">' + esc(tX('aboutApp')) + '</button><button class="btn btn-soft btn-sm" onclick="openAccountSwitchModal()">' + esc(tX('switchAcc')) + '</button></div></div>';
   }
 
   var navItems = [['home', '🏠', tX('home')], ['map', '🗺️', tX('map')], ['techs', '👷', tX('techs')], ['orders', '📋', tX('orders')]];
@@ -964,7 +1003,7 @@ window.renderClient = function () {
   }
 };
 
-/* ==================== 13) ترقية لوحة الإدارة الكاملة (7 تبويبات + إعدادات Gemini AI) ==================== */
+/* ==================== 14) لوحة الإدارة الكاملة (7 تبويبات + Gemini AI) ==================== */
 window.replyTicketAdmin = function (tid) {
   var tk = S.tickets.find(function (x) { return x.id === tid; });
   var v = ($('tkr_' + tid) && $('tkr_' + tid).value.trim()) || '';
@@ -1026,9 +1065,9 @@ window.renderAdmin = function () {
   } else if (S.adminTab === 'settings') {
     h += '<div class="card stk"><strong class="sm">✨ تكامل Gemini AI (للعملاء + تحليل الصور)</strong>' +
         '<label class="row xs"><input id="gemEn" type="checkbox" ' + (S.geminiCfg.enabled ? 'checked' : '') + '><span>تفعيل Gemini AI داخل شات العميل</span></label>' +
-        '<input id="gemKey" class="inp mono" type="password" value="' + esc(S.geminiCfg.apiKey) + '" placeholder="Gemini API Key (AIza... من aistudio.google.com)">' +
+        '<input id="gemKey" class="inp mono" type="password" value="' + esc(S.geminiCfg.apiKey) + '" placeholder="Gemini API Key (AIza...)">' +
         '<input id="gemMod" class="inp mono" value="' + esc(S.geminiCfg.model || 'gemini-2.5-flash') + '" placeholder="gemini-2.5-flash">' +
-        '<input id="gemPrx" class="inp mono" value="' + esc(S.geminiCfg.proxyUrl) + '" placeholder="رابط Worker Proxy (اختياري للإطلاق الفعلي)">' +
+        '<input id="gemPrx" class="inp mono" value="' + esc(S.geminiCfg.proxyUrl) + '" placeholder="رابط Worker Proxy (اختياري)">' +
         '<div class="g2"><button class="btn btn-ok btn-sm" onclick="S.geminiCfg={enabled:$(\'gemEn\').checked,apiKey:$(\'gemKey\').value.trim(),model:$(\'gemMod\').value.trim()||\'gemini-2.5-flash\',proxyUrl:$(\'gemPrx\').value.trim()};saveAll();toast(\'✅ تم حفظ Gemini AI\')">حفظ</button><button class="btn btn-cyan btn-sm" onclick="testGeminiConnection()">اختبار Gemini</button></div></div>' +
       '<div class="card stk"><strong class="sm">⏱️ إعدادات الـ SLA والدفع</strong>' +
         '<div class="g2"><label class="xs">مهلة القبول (ث)<input id="slaA" class="inp" type="number" value="' + S.slaCfg.acceptSec + '"></label><label class="xs">مهلة التحرك (ث)<input id="slaM" class="inp" type="number" value="' + S.slaCfg.moveSec + '"></label></div>' +
@@ -1058,7 +1097,7 @@ window.renderAdmin = function () {
   }
 };
 
-/* تحديث اللوجو في شاشة البداية وإعادة الرسم بعد تحميل extras.js */
+/* تحديث اللوجو وإعادة الرسم فوراً */
 if ($('splashLogo')) $('splashLogo').innerHTML = logoSvg(144, true);
 applyTheme();
 render();
